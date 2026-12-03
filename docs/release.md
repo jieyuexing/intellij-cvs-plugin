@@ -110,6 +110,16 @@ Gradle `signing` 使用 `privateKeyFile`、`certificateChainFile` 和环境变�
 - 262.0.3 的 Marketplace Compatibility verification（Verifier 1.410，仅 IntelliJ IDEA）：2026.2.3 的 IDE 实机运行为 Success；静态检查的 internal API 数量为 2026.2.3 32、2026.1.5 24、2025.3.6.1 24、2025.2.6.3/2025.1.7.2/2024.3.7.1 20、2024.2.6 6、2024.1.7/2023.3.8 4、2023.2.8 0（仅 Warnings）。每个版本都只有 1 条 compatibility warning（历史包名），没有 compatibility problem。状态为 Problems 仅由 internal API 引起，scheduled-for-removal 与 deprecated 只算 Warnings。
 - 2026-10-09 提交 `5a7ad5e`：`ActionsBundle`/`IdeBundle` 改为插件自有中英文 key，`check_i18n_keys.py` 防回退；IU-262 内部 API 32 → 23，IU-232 仍为 0。剩余 23 处（`CharsetToolkit` 14、`SLRUCache` 4、`FileChooserFactoryImpl` 2、`AbstractVcs` 覆写 2、`ChangesUtil` 1）清零后发 `262.0.4`，再上传 Marketplace。
 
+### 支持 2026.3 的下一版：发版前关口
+
+分支 `adapt-263` 已含构建脚本双平台分支、`pluginUntilBuild=263.*`、`getMergeProvider()` 修复和对 `com.intellij.platform.vcs` 的可选依赖，版本号未改。发版前三件事未完成：
+
+- 编译基线：`release.py prepare` 在 M3 本地编译后直接签名，而构建脚本优先用本机 IDE。M3 现为 2026.3.1，直接发版会按 263 编译；按 263 编出的包没有对 232–262 跑过 Plugin Verifier。要么先让 M3 有 2026.2.1 平台（官方包约 1.5 GB），要么由用户明确同意改用 263 当基线并补跑全部核对目标。
+- 可选依赖在旧版本上的实际加载：只有平台规则推断和 CI 在 2026.2.1 上构建通过两条依据，还没有在 2026.2 或更早的 IDE 里实际装过带这条依赖的包。
+- 版本号（`262.0.11` 或 `263.0.0`）与发版时机待用户定。
+
+已有证据：按 2026.3.1 编出的包对 2026.3.1 的 Plugin Verifier 1.411 结果为 0 条兼容性问题（不加可选依赖时 284 条）；2026.3.1 隔离沙箱里插件加载正常、冲突文件的 Resolve 能打开合并对话框；分支上手动触发的 Windows CI 在 2026.2.1 上构建通过，离线测试仍是三条旧失败。
+
 ### 后续 Marketplace 更新（另行授权）
 
 由用户自己写入 token，避免把 token 放在 shell 命令行或历史中；以下命令形态的 `-w` 省略值，由 macOS 提示输入（先确认默认钥匙串为登录钥匙串）：
