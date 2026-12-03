@@ -6,7 +6,7 @@
 
 - 插件 ID：`io.github.jieyuexing.cvs`；名称：`OpenCVS`。
 - 版本来自 `gradle.properties`，tag 与版本相同；zip 为 `build/distributions/intellij-cvs-plugin-<version>.zip`。
-- 当前安装范围仍为 `232` 至 `262.*`；不得为了通过校验修改兼容范围。
+- 当前安装范围为 `232` 至 `263.*`；不得为了通过校验修改兼容范围。
 - 版本/tag 只接受无前导零的点分数字稳定版，例如 `262.0.1`。逐段数字比较、缺段补零，与 IntelliJ `VersionComparatorUtil` 的该子集一致；`262.0.0` 与 `262.0` 等价。非数字 tag 不静默忽略，而是停止要求维护者核对。
 - ZIP 内唯一的 `META-INF/plugin.xml`（在 `lib/*.jar` 内）的 ID、名称、版本和 since/until 必须匹配本仓身份及 properties。
 - 更新索引固定为 `https://raw.githubusercontent.com/jieyuexing/intellij-cvs-plugin/main/updatePlugins.xml`；下载固定为 `https://github.com/jieyuexing/intellij-cvs-plugin/releases/download/<version>/intellij-cvs-plugin-<version>.zip`。

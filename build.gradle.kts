@@ -123,6 +123,12 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.11</b></p>
+            <ul>
+              <li>Support IntelliJ IDEA 2026.3 (install range extended to 263.*).</li>
+              <li>Fix conflicted files offering no way to merge: Resolve now opens the merge dialog.</li>
+              <li>The plugin description and change notes are now English only; messages from the bundled CVS client library follow the IDE language.</li>
+            </ul>
             <p><b>262.0.10</b></p>
             <ul>
               <li>Fix an IllegalArgumentException ("Fraction is expected to be null or a value in [0.0; 1.0]") during update on IntelliJ IDEA 2026.2: a file scanned twice was counted twice in the update progress, pushing it above 1.0. Duplicates are now counted once and the reported progress is kept within [0, 1].</li>

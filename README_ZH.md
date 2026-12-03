@@ -104,6 +104,7 @@ IDEA 2023.2.8 自带 JBR 17.0.12。展开很大的 Changes 树可能触发 [JBR-
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| `262.0.11` | 2026-12-03 | 支持 IntelliJ IDEA 2026.3（安装范围 `232`–`263.*`）。修复冲突文件无法合并：点 Resolve 现在能打开合并对话框。插件描述与更新说明只用英文；内置 CVS 客户端库的提示跟随 IDE 界面语言。 |
 | `262.0.10` | 2026-12-03 | 修复 IDEA 2026.2 上更新时抛出 `IllegalArgumentException`（“Fraction is expected to be `null` or a value in [0.0; 1.0]”）：同一文件被扫描两次时在更新进度里被算了两次，进度超过 1.0。现在重复文件只算一次，上报的进度限制在 [0, 1] 内（[#2](https://github.com/jieyuexing/intellij-cvs-plugin/issues/2)）。 |
 | `262.0.9` | 2026-11-24 | 修复 IDEA 2026.2 上服务器删除或覆盖本地只读文件时更新中途中断：只读属性改回直接设置在文件上，不再在写动作之外经 VFS 修改（[#1](https://github.com/jieyuexing/intellij-cvs-plugin/issues/1)）。 |
 | `262.0.8` | 2026-10-12 | 修复 CVS 受管子目录被误判为独立根；父目录仍归 CVS 时自动收敛多余映射并保留回退记录。保留仅映射子目录、其他 VCS/none 边界和独立嵌套 checkout。 |

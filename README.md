@@ -104,6 +104,7 @@ Open an issue on [GitHub](https://github.com/jieyuexing/intellij-cvs-plugin/issu
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| `262.0.11` | 2026-12-03 | Support IntelliJ IDEA 2026.3 (install range `232`–`263.*`). Fix conflicted files offering no way to merge: Resolve now opens the merge dialog. The plugin description and change notes are English only; messages from the bundled CVS client library follow the IDE language. |
 | `262.0.10` | 2026-12-03 | Fix an `IllegalArgumentException` ("Fraction is expected to be `null` or a value in [0.0; 1.0]") during update on IDEA 2026.2: a file scanned twice was counted twice in the update progress, pushing it above 1.0. Duplicates are now counted once and the reported progress is kept within [0, 1] ([#2](https://github.com/jieyuexing/intellij-cvs-plugin/issues/2)). |
 | `262.0.9` | 2026-11-24 | Fix updates aborting midway on IDEA 2026.2 when the server removes or overwrites a locally read-only file: the read-only attribute is set on the file itself again instead of through the VFS outside a write action ([#1](https://github.com/jieyuexing/intellij-cvs-plugin/issues/1)). |
 | `262.0.8` | 2026-10-12 | Stop detecting tracked CVS subdirectories as independent roots; automatically collapse redundant CVS mappings when their parent is still owned by CVS, with rollback history. Preserve child-only mappings, other VCS/none boundaries and independent nested checkouts. |
