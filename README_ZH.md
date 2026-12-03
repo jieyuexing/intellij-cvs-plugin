@@ -17,7 +17,7 @@
 - 支持原插件的连接方式：`pserver`、`ext`、SSH 和本地仓库。
 - 提供英文和中文界面，随 IDE 显示语言自动切换。
 - 相对最后一个官方版本（`223.0`）的修复与增强：
-  - 可安装在 IntelliJ IDEA **2023.2** 至 **2026.2**；
+  - 可安装在 IntelliJ IDEA **2023.2** 至 **2026.3**；
   - 从磁盘发现 CVS 根目录，2023.2 上首次显示状态不再需要“从磁盘重新加载”；
   - 大型或嵌套工作副本的仓库与状态扫描更快；
   - 对因复制而改写时间戳的工作副本提供只读的仓库核对；
@@ -51,7 +51,7 @@ https://raw.githubusercontent.com/jieyuexing/intellij-cvs-plugin/main/updatePlug
 
 ## 兼容性
 
-安装范围：build `232` – `262.*`（IntelliJ IDEA 2023.2 – 2026.2）。版本号跟随 IDEA 版本线：`262.x` 基于 IDEA 2026.2 构建。
+安装范围：build `232` – `263.*`（IntelliJ IDEA 2023.2 – 2026.3）。发布包以 IDEA 2026.2.1 为基线编译（也支持在本机 IDEA 2026.3 上编译）。
 
 Marketplace 也向同一构建范围内的其他 JetBrains IDE（PyCharm、WebStorm、GoLand 等）提供本插件。这些 IDE 可以安装，但未经测试。
 
@@ -61,7 +61,8 @@ Marketplace 也向同一构建范围内的其他 JetBrains IDE（PyCharm、WebSt
 
 | 优先级 | IDE | 版本线 | 状态 |
 | --- | --- | --- | --- |
-| **Active（主）** | IntelliJ IDEA 2026.2.x | `262.*` | 支持；编译目标 |
+| **Active（主）** | IntelliJ IDEA 2026.3.x | `263.*` | 支持；维护者常用 IDE |
+| **Active（发布基线）** | IntelliJ IDEA 2026.2.x | `262.*` | 支持；CI 编译基线 |
 | **Active（次）** | IntelliJ IDEA 2023.2.8 | `232.*` | 支持；Java 17 字节码 |
 | 历史 | IntelliJ IDEA 2020.3 – 2022.1.4 | `203` – `221` | 请使用官方插件 `223.0` |
 | 其他 | — | — | 加入 Active 前不作保证 |
@@ -136,7 +137,7 @@ JetBrains 在 2019.2 把 CVS 移出 IntelliJ IDEA 主仓库，2020-11 [宣布弃
 
 ## 状态
 
-- [x] 独立 Gradle 构建（IntelliJ Platform Gradle Plugin 2.18.1、JBR 25），安装范围 `232` – `262.*`
+- [x] 独立 Gradle 构建（IntelliJ Platform Gradle Plugin 2.18.1、JBR 25），安装范围 `232` – `263.*`
 - [x] 在 IDEA 2023.2.8 与 2026.2 上完成安装与根目录发现冒烟验证
 - [x] 中文界面资源随 IDE 语言切换
 - [x] GitHub 更新渠道与签名发行
@@ -147,12 +148,12 @@ JetBrains 在 2019.2 把 CVS 移出 IntelliJ IDEA 主仓库，2020-11 [宣布弃
 ## 开发
 
 ```bash
-# 使用 IntelliJ IDEA 2026.2 自带的 JBR 25
+# 使用 IntelliJ IDEA 自带的 JBR 25
 export JAVA_HOME="$HOME/Applications/IntelliJ IDEA.app/Contents/jbr/Contents/Home"
 python3 scripts/check_i18n_keys.py
 python3 scripts/check_rust_roadmap.py
 ./gradlew buildPlugin            # build/distributions/intellij-cvs-plugin-<version>.zip
-./gradlew verifyPlugin           # 用 Plugin Verifier 检查 IDEA 2026.2 与 2023.2.8
+./gradlew verifyPlugin           # 用 Plugin Verifier 检查本机 IDEA 与 2023.2.8
 ```
 
 Gradle 的 `test` 任务已关闭。测试是 `testSource/com/intellij/cvsSupport2/` 下的 `*_test.py` 脚本：每个脚本针对生产源码编译一个小的 Java 测试程序并运行，例如 `python3 testSource/com/intellij/cvsSupport2/progress_overshoot_test.py`。多数只需要 `JAVA_HOME`；IDE 不在 macOS 默认位置时，把 `CVS_IDEA_LIB` 设为 IDE 的 `lib` 目录。[.github/workflows/windows-tests.yml](.github/workflows/windows-tests.yml) 在 Windows 上运行这些脚本，其中可以看到哪些脚本要以 IDE 路径为参数、哪个需要 `cvs` 可执行文件。

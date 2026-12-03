@@ -30,7 +30,7 @@ public record VcsDirectoryMapping(String directory,String vcs,Object rootSetting
 }''',
     }
     for name, content in stubs.items():
-        p=base/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(content)
+        p=base/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(content,encoding='utf-8')
     harness = base/'RootsTest.java'
     harness.write_text(r'''
 import java.nio.file.*; import java.util.*;
@@ -39,15 +39,19 @@ import com.intellij.openapi.vcs.VcsDirectoryMapping;
 public class RootsTest {
  static void check(boolean b,String m){if(!b)throw new AssertionError(m);}
  static Path wc(Path p,String entries)throws Exception{Files.createDirectories(p.resolve("CVS")); Files.writeString(p.resolve("CVS/Entries"),entries); Files.writeString(p.resolve("CVS/Root"),"local");Files.writeString(p.resolve("CVS/Repository"),"module");return p;}
- static VcsDirectoryMapping m(Path p,String vcs){return new VcsDirectoryMapping(p.toString(),vcs);}
+ static String vfs(Path p){return p.toAbsolutePath().normalize().toString().replace('\\','/');}
+ static VcsDirectoryMapping m(Path p,String vcs){return new VcsDirectoryMapping(vfs(p),vcs);}
  public static void main(String[] args)throws Exception{
   CvsRootConvergenceTest.run(p -> new CvsRootChecker().isRoot(new com.intellij.openapi.vfs.VirtualFile(p.toString())));
-  Path c=Files.createTempDirectory("roots-").toAbsolutePath();
+  Path c=Files.createTempDirectory("roots-").toAbsolutePath().normalize();
   Path a=wc(c.resolve("a"),"D/src////\n"), src=wc(a.resolve("src"),""), b=wc(c.resolve("b"),"");
   Files.writeString(src.resolve("CVS/Repository"),"module/src");
   Path nested=wc(a.resolve("vendor/deep"),""), git=wc(c.resolve("git/wc"),"");
   Files.createDirectories(c.resolve("broken/CVS")); Files.writeString(c.resolve("broken/CVS/Entries"),"");
-  Files.createDirectories(c.resolve("generated/logs")); Files.createSymbolicLink(c.resolve("loop"),c);
+  Files.createDirectories(c.resolve("generated/logs"));
+  boolean isWindows=System.getProperty("os.name","").toLowerCase(Locale.ROOT).contains("win");
+  try { Files.createSymbolicLink(c.resolve("loop"),c); }
+  catch (UnsupportedOperationException | java.io.IOException e) { if(!isWindows) throw e; }
   var progress=new FindAllRootsHelper.ScanProgress(){public void checkCanceled(){} public void onDirectory(Path p,int n,int r){}};
   var scan=FindAllRootsHelper.findVersionedPathsUnder(List.of(c),progress);
   check(FindAllRootsHelper.findVersionedPathsUnder(List.of(c,a,nested),progress).getRoots().equals(scan.getRoots()),"重叠扫描输入");
@@ -64,11 +68,11 @@ public class RootsTest {
   check(FindAllRootsHelper.findVersionedPathsUnder(List.of(c),progress).getRoots().contains(src),"同服务器不同模块的嵌套根");
   Files.writeString(src.resolve("CVS/Repository"),"module/src");
   Object settings=new Object(); var gitMap=m(c.resolve("git"),"Git");
-  var original=List.of(new VcsDirectoryMapping(c.toString(),"CVS",settings),gitMap,m(c.resolve("excluded"),""));
+  var original=List.of(new VcsDirectoryMapping(vfs(c),"CVS",settings),gitMap,m(c.resolve("excluded"),""));
   var result=CvsRootMappings.expand(original,List.of(c),scan.getRoots());
   check(result.contains(gitMap) && result.contains(original.get(2)),"其他 VCS/none 映射被删除");
-  check(result.stream().noneMatch(x->x.getDirectory().equals(git.toString())),"侵入 Git 子树");
-  for(Path p:List.of(a,b,nested))check(result.contains(new VcsDirectoryMapping(p.toString(),"CVS",settings)),"根或根设置丢失 "+p);
+  check(result.stream().noneMatch(x->x.getDirectory().equals(vfs(git))),"侵入 Git 子树");
+  for(Path p:List.of(a,b,nested))check(result.contains(new VcsDirectoryMapping(vfs(p),"CVS",settings)),"根或根设置丢失 "+p);
   check(!result.contains(original.get(0)),"容器未展开");
   check(CvsRootMappings.expand(result,List.of(c),scan.getRoots()).equals(result),"重复改写不幂等");
   check(CvsRootMappings.expand(original,List.of(c),List.of()).equals(original),"空扫描删除原映射");
@@ -77,6 +81,7 @@ public class RootsTest {
   var def=List.of(new VcsDirectoryMapping("","CVS"),gitMap);
   var expandedDefault=CvsRootMappings.expand(def,List.of(c),scan.getRoots());
   check(expandedDefault.contains(def.get(0)) && expandedDefault.contains(m(a,"CVS")),"默认映射失效");
+  check(CvsRootMappings.expand(List.of(new VcsDirectoryMapping(a.toString(),"CVS")),List.of(a),List.of(a)).equals(List.of(m(a,"CVS"))),"原生分隔符映射未规范化为正斜杠");
   RuntimeException cancel=new RuntimeException("cancel");int[] checks={0};
   try {FindAllRootsHelper.findVersionedPathsUnder(List.of(c),new FindAllRootsHelper.ScanProgress(){public void checkCanceled(){if(++checks[0]==4)throw cancel;} public void onDirectory(Path p,int n,int r){}});throw new AssertionError("取消未传播");} catch(RuntimeException e){if(e!=cancel)throw e;}
   System.out.println("根发现/磁盘 CVS/兄弟/嵌套/普通子目录/符号链接/取消/映射展开/其他 VCS/none/设置/幂等/空集/默认映射：通过");

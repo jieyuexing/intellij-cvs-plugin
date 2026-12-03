@@ -3,8 +3,9 @@ import java.security.MessageDigest
 // Maintainer: jieyuexing
 // Fork of: https://github.com/JetBrains/intellij-obsolete-plugins/tree/master/cvs
 //
-// Install range: IU-232 … IU-262.* (both maintainer IDEs).
-// Compile against local 2026.2 (APIs we adapted to) with Java 17 bytecode
+// Install range: IU-232 … IU-263.* (maintainer IDEs).
+// Compile against platformType/platformVersion (default IU 2026.2.1; override via
+// -PplatformVersion=2026.3 or -PlocalPlatformPath=<IDE dir>) with Java 17 bytecode
 // so IU-232 can load the class files (Java 25 bytecode would be rejected).
 
 plugins {
@@ -50,29 +51,35 @@ dependencies {
     implementation(files("lib/trilead-ssh2-build213.jar"))
 
     intellijPlatform {
-        // Prefer primary local 2026.2 for compile classpath (source was adapted to it).
-        val localCandidates = listOf(
-            file("${System.getProperty("user.home")}/Applications/IntelliJ IDEA.app"),
-            file("/Applications/IntelliJ IDEA.app"),
-            file("/Applications/IntelliJ IDEA Ultimate.app"),
-        )
-        val local262 = localCandidates.firstOrNull { app ->
-            val info = app.resolve("Contents/Resources/product-info.json")
-            info.isFile && info.readText().contains("2026.2")
-        }
-        if (local262 != null) {
-            local(local262)
+        val localPlatformPath = providers.gradleProperty("localPlatformPath").orNull
+        val activePlatformVersion = if (localPlatformPath != null) {
+            val localIdeDir = file(localPlatformPath)
+            val info = localIdeDir.resolve("Contents/Resources/product-info.json").let {
+                if (it.isFile) it else localIdeDir.resolve("product-info.json")
+            }
+            require(info.isFile) { "localPlatformPath 缺少 product-info.json: $localIdeDir" }
+            val match = Regex(""""version"\s*:\s*"([^"]+)"""").find(info.readText())
+                ?: error("无法从 ${info.absolutePath} 读取版本")
+            local(localIdeDir)
+            match.groupValues[1]
         } else {
-            create(
-                providers.gradleProperty("platformType").orElse("IU"),
-                providers.gradleProperty("platformVersion").orElse("2026.2.1"),
-            )
+            val type = providers.gradleProperty("platformType").orElse("IU")
+            val ver = providers.gradleProperty("platformVersion").orElse("2026.2.1")
+            create(type, ver)
+            ver.get()
         }
 
         pluginVerifier()
         zipSigner()
 
-        bundledModule("intellij.platform.vcs.impl")
+        // 2026.3 moved VCS platform classes into the bundled com.intellij.platform.vcs plugin.
+        if (activePlatformVersion.startsWith("2026.3")) {
+            bundledPlugin("com.intellij.platform.vcs")
+            bundledModule("intellij.platform.vcs.core")
+            bundledModule("intellij.platform.vcs.shared")
+        } else {
+            bundledModule("intellij.platform.vcs.impl")
+        }
         bundledModule("intellij.platform.vcs.impl.lang")
         bundledLibrary("lib/intellij.libraries.microba.jar")
     }
@@ -92,7 +99,12 @@ intellijPlatform {
     // 两代维护目标加中间版本；跨产品调查通过显式开关运行。
     pluginVerification {
         ides {
-            local(file("${System.getProperty("user.home")}/Applications/IntelliJ IDEA.app"))
+            val verifyLocalIde = providers.gradleProperty("verifyLocalIde").orNull
+            if (verifyLocalIde != null) {
+                local(file(verifyLocalIde))
+            } else {
+                create("IU", "2026.3")
+            }
             create("IU", "2023.2.8")
             create("IU", "2024.3.6")
             // 可传已校验发行包路径离线验证；默认仍下载同一精确版本。
@@ -152,9 +164,9 @@ intellijPlatform {
         """.trimIndent()
 
         ideaVersion {
-            // Allow install on maintainer secondary IDE (232) through primary (262).
+            // Allow install on maintainer secondary IDE (232) through 263.*.
             sinceBuild = providers.gradleProperty("pluginSinceBuild").orElse("232")
-            untilBuild = providers.gradleProperty("pluginUntilBuild").orElse("262.*")
+            untilBuild = providers.gradleProperty("pluginUntilBuild").orElse("263.*")
         }
     }
 }

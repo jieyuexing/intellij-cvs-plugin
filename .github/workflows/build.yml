@@ -1,0 +1,83 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & Test (${{ matrix.platformVersion }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platformVersion: ["2026.2.1", "2026.3"]
+    steps:
+      - name: Fetch Sources
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install CVS
+        run: sudo apt-get update && sudo apt-get install -y cvs
+
+      - name: Static checks
+        run: |
+          python3 scripts/check_i18n_keys.py
+          python3 scripts/check_rust_roadmap.py
+
+      - name: Build plugin
+        run: ./gradlew buildPlugin -PplatformVersion=${{ matrix.platformVersion }} --no-daemon --console=plain
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-distribution-${{ matrix.platformVersion }}
+          path: ./build/distributions/*.zip
+
+      - name: Offline & integration tests
+        run: |
+          export TMPDIR="$RUNNER_TEMP" TMP="$RUNNER_TEMP" TEMP="$RUNNER_TEMP"
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          ide=""
+          while IFS= read -r jar; do
+            cand=$(cd "$(dirname "$jar")/.." && pwd)
+            if [ -f "$cand/product-info.json" ] && grep -q "\"version\"[[:space:]]*:[[:space:]]*\"${{ matrix.platformVersion }}\"" "$cand/product-info.json"; then
+              ide="$cand"
+              break
+            fi
+          done < <(find "$gradle_home" -path '*/lib/util-8.jar' 2>/dev/null | sort)
+          if [ -z "$ide" ]; then
+            echo "IntelliJ platform ${{ matrix.platformVersion }} not found under $gradle_home"
+            find "$gradle_home" \( -name product-info.json -o -name 'util-8*.jar' \) 2>/dev/null | head -20 || true
+            exit 1
+          fi
+          echo "IDE: $ide"
+          export CVS_IDEA_LIB="$ide/lib"
+          dir=testSource/com/intellij/cvsSupport2
+          failed=""
+          while IFS= read -r t; do
+            name=$(basename "$t" .py)
+            case "$name" in
+              charset_equivalence_test|slru_equivalence_test) args=("$ide") ;;
+              *) args=() ;;
+            esac
+            echo "::group::$name"
+            python3 "$t" "${args[@]}" || failed="$failed $name"
+            echo "::endgroup::"
+          done < <(find "$dir" -name '*_test.py' | sort)
+          if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi

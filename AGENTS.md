@@ -84,17 +84,20 @@ smartcvs-src/messages/SmartCvsSrcBundle_zh.properties
 
 ### P-04 版本与目标 IDE
 
-- 官方线冻结于 **223.0 / 2020.3–2022.1.4**；本 fork **插件版本号与 IDEA 平台线对齐**（官方 `223.0` → 本仓主目标 **`262.0`** = IDEA 2026.2）。
+- 官方线冻结于 **223.0 / 2020.3–2022.1.4**；本 fork **插件版本号与 IDEA 平台线对齐**（当前发布基线为 IDEA **2026.2.1**，支持范围已扩至 **263.***）。
 - **早期只优先维护者实际使用的 IDE 版本**；未列入 `README.md` Active 表的版本不保证。
 
 | 优先级 | 维护者在用版本 | 平台线（约） | 用途 |
 | --- | --- | --- | --- |
-| **Primary（已钉）** | IntelliJ IDEA **2026.2.1** | **262.*** | 编译 classpath（local 2026.2 + JBR 25 读平台） |
+| **Primary（常用）** | IntelliJ IDEA **2026.3.x** | **263.*** | 维护者本机运行；本地用其编译须显式传 `-PlocalPlatformPath=<IDE 目录>` 或 `-PplatformVersion=2026.3`（bundled `com.intellij.platform.vcs` + JBR 25） |
+| **Release Baseline** | IntelliJ IDEA **2026.2.1** | **262.*** | 默认与发版编译基线（按 `gradle.properties` 的 `platformVersion` 解析，不自动探测本机 IDE） |
 | **Secondary** | IntelliJ IDEA **2023.2.8** | **232.*** | 安装范围含 232；产出 **Java 17** 字节码 |
 
-- 安装元数据：`pluginSinceBuild=232` / `pluginUntilBuild=262.*`（两台维护机都能装）。
+- 安装元数据：`pluginSinceBuild=232` / `pluginUntilBuild=263.*`（维护机都能装）。
+- `plugin.xml` 对 `com.intellij.platform.vcs` 的依赖必须保持可选：这个插件 2026.3 才有，写成必需会让 2026.2 及更早装不上；运行时靠别名 `com.intellij.modules.vcs` 已够，加它只为让 Plugin Verifier 在 2026.3 上认出 VCS 类（`plugin_dependencies_test.py` 守护）。
+- 验证分工：GitHub 托管 CI（Linux 与 Windows）负责编译与离线测试；维护者 Mac 负责签名、发版和 macOS 实机冒烟；Windows 实机冒烟在维护者的 Windows 机器上按需做。不设自托管 runner，不另建构建机。
 - 构建说明：`docs/platform-2026.2-notes.md`。
-- 注意：源码按 262 API 适配；232 上个别新 API 路径可能运行期才暴露问题，优先修双端兼容。
+- 注意：源码按 262/263 双端兼容编译；232 上个别新 API 路径可能运行期才暴露问题，优先修双端兼容。
 - 核心回归路径：checkout / update / commit / diff / history。
 
 ## 3. 目录地图（只读导航）
