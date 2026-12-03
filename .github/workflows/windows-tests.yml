@@ -41,7 +41,7 @@ jobs:
           export CVS_IDEA_LIB="$ide/lib"
           dir=testSource/com/intellij/cvsSupport2
           failed=""
-          for t in "$dir"/*_test.py; do
+          while IFS= read -r t; do
             name=$(basename "$t" .py)
             case "$name" in
               upload_integration_test) echo "skip $name: needs a cvs binary"; continue ;;
@@ -51,5 +51,5 @@ jobs:
             echo "::group::$name"
             python "$t" "${args[@]}" || failed="$failed $name"
             echo "::endgroup::"
-          done
+          done < <(find "$dir" -name '*_test.py' | sort)
           if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
