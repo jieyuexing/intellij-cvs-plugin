@@ -111,6 +111,11 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.10</b></p>
+            <ul>
+              <li>Fix an IllegalArgumentException ("Fraction is expected to be null or a value in [0.0; 1.0]") during update on IntelliJ IDEA 2026.2: a file scanned twice was counted twice in the update progress, pushing it above 1.0. Duplicates are now counted once and the reported progress is kept within [0, 1].</li>
+              <li>修复 IntelliJ IDEA 2026.2 上更新时抛出 IllegalArgumentException（“Fraction is expected to be null or a value in [0.0; 1.0]”）：同一文件被扫描两次时在更新进度里被算了两次，进度超过 1.0。现在重复文件只算一次，上报的进度限制在 [0, 1] 内。</li>
+            </ul>
             <p><b>262.0.9</b></p>
             <ul>
               <li>Fix updates aborting midway when the server removes or overwrites a locally read-only file on IntelliJ IDEA 2026.2: the read-only attribute is changed on the file itself again instead of through the VFS outside a write action.</li>
