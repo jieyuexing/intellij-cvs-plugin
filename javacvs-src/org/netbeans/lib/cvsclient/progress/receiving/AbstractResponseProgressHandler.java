@@ -39,7 +39,9 @@ public class AbstractResponseProgressHandler {
 		cvsFiles.visit(new ICvsFilesVisitor() {
 			@Override
                         public void handleFile(FileObject fileObject, Entry entry, boolean exists) {
-				fileObjects.add(fileObject);
+				if (!fileObjects.add(fileObject)) {
+					return;
+				}
 				final DirectoryObject parent = fileObject.getParent();
 				assert parent != null;
 				addDirectory(parent);

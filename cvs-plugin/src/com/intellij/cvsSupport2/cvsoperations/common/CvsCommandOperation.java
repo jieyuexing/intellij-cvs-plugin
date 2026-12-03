@@ -136,7 +136,7 @@ public abstract class CvsCommandOperation extends CvsOperation implements IFileI
           @Override
           public void setProgress(double value) {
             final ProgressIndicator progressIndicator = ProgressManager.getInstance().getProgressIndicator();
-            if (progressIndicator != null) progressIndicator.setFraction(value);
+            if (progressIndicator != null) progressIndicator.setFraction(Math.max(0.0, Math.min(1.0, value)));
           }
         };
         int count = 0;
