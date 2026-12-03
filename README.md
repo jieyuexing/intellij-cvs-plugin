@@ -17,7 +17,7 @@ License: [Apache 2.0](LICENSE)
 - Connection types of the original plugin: `pserver`, `ext`, SSH and local repositories.
 - English and Chinese UI; labels follow the IDE display language.
 - Fixes and additions over the last official release (`223.0`):
-  - installs on IntelliJ IDEA **2023.2** through **2026.2**;
+  - installs on IntelliJ IDEA **2023.2** through **2026.3**;
   - CVS roots are discovered from disk, so initial status no longer needs “Reload from Disk” on 2023.2;
   - faster repository and status scans for large or nested working copies;
   - read-only repository verification for working copies whose timestamps were rewritten by copying;
@@ -51,7 +51,7 @@ Releases since `262.0.2` are signed with a self-signed certificate ([docs/signin
 
 ## Compatibility
 
-Install range: build `232` – `262.*` (IntelliJ IDEA 2023.2 – 2026.2). Versions follow the IDEA train: `262.x` is built against IDEA 2026.2.
+Install range: build `232` – `263.*` (IntelliJ IDEA 2023.2 – 2026.3). Release builds compile against IDEA 2026.2.1 (local builds also support compiling against IDEA 2026.3).
 
 The Marketplace also offers the plugin for other JetBrains IDEs in the same build range (PyCharm, WebStorm, GoLand and others). They can install it, but they are not tested.
 
@@ -61,7 +61,8 @@ Only the **Active** rows are built and tested by the maintainer; other versions 
 
 | Priority | IDE | Build line | Status |
 | --- | --- | --- | --- |
-| **Active (primary)** | IntelliJ IDEA 2026.2.x | `262.*` | Supported; compile target |
+| **Active (primary)** | IntelliJ IDEA 2026.3.x | `263.*` | Supported; maintainer IDE |
+| **Active (release baseline)** | IntelliJ IDEA 2026.2.x | `262.*` | Supported; CI compile baseline |
 | **Active (secondary)** | IntelliJ IDEA 2023.2.8 | `232.*` | Supported; Java 17 bytecode |
 | Historical | IntelliJ IDEA 2020.3 – 2022.1.4 | `203` – `221` | Use the official plugin `223.0` |
 | Other | — | — | Not guaranteed until added as Active |
@@ -136,7 +137,7 @@ JetBrains moved CVS out of the main IntelliJ IDEA tree in 2019.2, [deprecated it
 
 ## Status
 
-- [x] Standalone Gradle build (IntelliJ Platform Gradle Plugin 2.18.1, JBR 25) and install range `232` – `262.*`
+- [x] Standalone Gradle build (IntelliJ Platform Gradle Plugin 2.18.1, JBR 25) and install range `232` – `263.*`
 - [x] Install and root-discovery smoke on IDEA 2023.2.8 and 2026.2
 - [x] Chinese UI bundles switched by IDE language
 - [x] GitHub update channel and signed releases
@@ -147,12 +148,12 @@ JetBrains moved CVS out of the main IntelliJ IDEA tree in 2019.2, [deprecated it
 ## Development
 
 ```bash
-# JBR 25 from IntelliJ IDEA 2026.2
+# JBR 25 from IntelliJ IDEA
 export JAVA_HOME="$HOME/Applications/IntelliJ IDEA.app/Contents/jbr/Contents/Home"
 python3 scripts/check_i18n_keys.py
 python3 scripts/check_rust_roadmap.py
 ./gradlew buildPlugin            # build/distributions/intellij-cvs-plugin-<version>.zip
-./gradlew verifyPlugin           # Plugin Verifier against IDEA 2026.2 and 2023.2.8
+./gradlew verifyPlugin           # Plugin Verifier against local IDEA and 2023.2.8
 ```
 
 The Gradle `test` task is disabled. Tests are the `*_test.py` scripts under `testSource/com/intellij/cvsSupport2/`: each one compiles a small Java harness against the production sources and runs it, for example `python3 testSource/com/intellij/cvsSupport2/progress_overshoot_test.py`. Most need only `JAVA_HOME`; set `CVS_IDEA_LIB` to the IDE's `lib` directory when the IDE is not at the default macOS location. [.github/workflows/windows-tests.yml](.github/workflows/windows-tests.yml) runs them on Windows and shows which scripts take the IDE path as an argument or need a `cvs` binary.

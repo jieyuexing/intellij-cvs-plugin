@@ -84,17 +84,18 @@ smartcvs-src/messages/SmartCvsSrcBundle_zh.properties
 
 ### P-04 版本与目标 IDE
 
-- 官方线冻结于 **223.0 / 2020.3–2022.1.4**；本 fork **插件版本号与 IDEA 平台线对齐**（官方 `223.0` → 本仓主目标 **`262.0`** = IDEA 2026.2）。
+- 官方线冻结于 **223.0 / 2020.3–2022.1.4**；本 fork **插件版本号与 IDEA 平台线对齐**（当前发布基线为 IDEA **2026.2.1**，支持范围已扩至 **263.***）。
 - **早期只优先维护者实际使用的 IDE 版本**；未列入 `README.md` Active 表的版本不保证。
 
 | 优先级 | 维护者在用版本 | 平台线（约） | 用途 |
 | --- | --- | --- | --- |
-| **Primary（已钉）** | IntelliJ IDEA **2026.2.1** | **262.*** | 编译 classpath（local 2026.2 + JBR 25 读平台） |
+| **Primary（常用）** | IntelliJ IDEA **2026.3.x** | **263.*** | 维护者本机运行与本地编译（bundled `com.intellij.platform.vcs` + JBR 25） |
+| **Release Baseline** | IntelliJ IDEA **2026.2.1** | **262.*** | CI 与发布包编译基线 |
 | **Secondary** | IntelliJ IDEA **2023.2.8** | **232.*** | 安装范围含 232；产出 **Java 17** 字节码 |
 
-- 安装元数据：`pluginSinceBuild=232` / `pluginUntilBuild=262.*`（两台维护机都能装）。
+- 安装元数据：`pluginSinceBuild=232` / `pluginUntilBuild=263.*`（维护机都能装）。
 - 构建说明：`docs/platform-2026.2-notes.md`。
-- 注意：源码按 262 API 适配；232 上个别新 API 路径可能运行期才暴露问题，优先修双端兼容。
+- 注意：源码按 262/263 双端兼容编译；232 上个别新 API 路径可能运行期才暴露问题，优先修双端兼容。
 - 核心回归路径：checkout / update / commit / diff / history。
 
 ## 3. 目录地图（只读导航）

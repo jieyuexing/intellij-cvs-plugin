@@ -3,8 +3,8 @@ import java.security.MessageDigest
 // Maintainer: jieyuexing
 // Fork of: https://github.com/JetBrains/intellij-obsolete-plugins/tree/master/cvs
 //
-// Install range: IU-232 … IU-262.* (both maintainer IDEs).
-// Compile against local 2026.2 (APIs we adapted to) with Java 17 bytecode
+// Install range: IU-232 … IU-263.* (maintainer IDEs).
+// Compile against local 2026.2/2026.3 or CI 2026.2.1 with Java 17 bytecode
 // so IU-232 can load the class files (Java 25 bytecode would be rejected).
 
 plugins {
@@ -50,18 +50,25 @@ dependencies {
     implementation(files("lib/trilead-ssh2-build213.jar"))
 
     intellijPlatform {
-        // Prefer primary local 2026.2 for compile classpath (source was adapted to it).
+        // Prefer local 2026.2 or 2026.3 for compile classpath; CI falls back to platformVersion (2026.2.1).
         val localCandidates = listOf(
             file("${System.getProperty("user.home")}/Applications/IntelliJ IDEA.app"),
             file("/Applications/IntelliJ IDEA.app"),
             file("/Applications/IntelliJ IDEA Ultimate.app"),
         )
-        val local262 = localCandidates.firstOrNull { app ->
+        val versionPattern = Regex(""""version"\s*:\s*"(2026\.[23][^"]*)"""")
+        val localIde = localCandidates.mapNotNull { app ->
             val info = app.resolve("Contents/Resources/product-info.json")
-            info.isFile && info.readText().contains("2026.2")
+            val match = if (info.isFile) versionPattern.find(info.readText()) else null
+            match?.let { app to it.groupValues[1] }
+        }.firstOrNull()
+        val activePlatformVersion = if (localIde != null) {
+            localIde.second
+        } else {
+            providers.gradleProperty("platformVersion").orElse("2026.2.1").get()
         }
-        if (local262 != null) {
-            local(local262)
+        if (localIde != null) {
+            local(localIde.first)
         } else {
             create(
                 providers.gradleProperty("platformType").orElse("IU"),
@@ -72,7 +79,14 @@ dependencies {
         pluginVerifier()
         zipSigner()
 
-        bundledModule("intellij.platform.vcs.impl")
+        // 2026.3 moved VCS platform classes into the bundled com.intellij.platform.vcs plugin.
+        if (activePlatformVersion.startsWith("2026.3")) {
+            bundledPlugin("com.intellij.platform.vcs")
+            bundledModule("intellij.platform.vcs.core")
+            bundledModule("intellij.platform.vcs.shared")
+        } else {
+            bundledModule("intellij.platform.vcs.impl")
+        }
         bundledModule("intellij.platform.vcs.impl.lang")
         bundledLibrary("lib/intellij.libraries.microba.jar")
     }
@@ -152,9 +166,9 @@ intellijPlatform {
         """.trimIndent()
 
         ideaVersion {
-            // Allow install on maintainer secondary IDE (232) through primary (262).
+            // Allow install on maintainer secondary IDE (232) through 263.*.
             sinceBuild = providers.gradleProperty("pluginSinceBuild").orElse("232")
-            untilBuild = providers.gradleProperty("pluginUntilBuild").orElse("262.*")
+            untilBuild = providers.gradleProperty("pluginUntilBuild").orElse("263.*")
         }
     }
 }

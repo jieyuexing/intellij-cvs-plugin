@@ -12,8 +12,8 @@
     <p>This is an independent community fork of JetBrains' frozen CVS plugin, maintained by
     jieyuexing. It is not an official JetBrains product and is not affiliated with JetBrains or
     the OpenBSD OpenCVS project.</p>
-    <p>The declared installation range is IntelliJ IDEA 2023.2 through 2026.2
-    (builds 232–262.*). Maintenance targets are 2023.2.8 and 2026.2.x; this range is not a
+    <p>The declared installation range is IntelliJ IDEA 2023.2 through 2026.3
+    (builds 232–263.*). Maintenance targets are 2023.2.8, 2026.2.x, and 2026.3.x; this range is not a
     guarantee that every API path has been validated. Other JetBrains IDEs in the same build
     range can install the plugin but are not tested. See the source repository's platform
     notes for compatibility findings and outstanding runtime checks.</p>
