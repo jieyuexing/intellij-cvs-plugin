@@ -11,17 +11,19 @@ Status: **`compileJava` green + `buildPlugin` green** on IDEA 2026.2.1 (2026-08-
 | Plugin `since` / `until` | `232` / `262.*` |
 | Gradle | 9.0.0 wrapper + IntelliJ Platform Gradle Plugin **2.18.1** |
 | Compile JDK | **25** (use IDEA JBR: `…/IntelliJ IDEA.app/Contents/jbr/Contents/Home`) |
-| Platform dependency | Prefer **local** IDE install matching `2026.2`; remote `create(IU, 2026.2.1)` may fail URL resolution |
+| Platform dependency | Default `platformType`/`platformVersion` (`IU` `2026.2.1`, cached via Gradle); override via `-PplatformVersion=2026.3.1` or `-PlocalPlatformPath=<IDE dir>` (no local auto-detection) |
 
 ## How to build
 
 ```bash
 export JAVA_HOME="$HOME/Applications/IntelliJ IDEA.app/Contents/jbr/Contents/Home"
-# or: /Applications/... if that path is 2026.2
 cd /path/to/intellij-cvs-plugin
 ./gradlew compileJava
-# later:
+# later (default 2026.2.1 baseline):
 ./gradlew buildPlugin
+# or explicitly target 2026.3 / local IDE:
+./gradlew buildPlugin -PplatformVersion=2026.3.1
+./gradlew buildPlugin -PlocalPlatformPath="$HOME/Applications/IntelliJ IDEA.app"
 ```
 
 ## What was fixed to go green (minimal diffs)

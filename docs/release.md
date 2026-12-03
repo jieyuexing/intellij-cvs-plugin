@@ -140,10 +140,12 @@ python3 -B scripts/release.py marketplace --first-upload-completed --receipt "$T
 ```bash
 python3 -B scripts/test_release.py
 ./gradlew --no-daemon --console=plain verifyPlugin
+# 用本机已装 IDE 替代下载上界 2026.3.1 时显式传入：
+./gradlew --no-daemon --console=plain verifyPlugin -PverifyLocalIde="$HOME/Applications/IntelliJ IDEA.app"
 ```
 
-Verifier 固定本机 IDEA 2026.2、下载 IDEA 2023.2.8 与中间版本 IDEA 2024.3.6；
-加 `-PverifyCrossProduct=true` 同时调查 WebStorm 2026.2。目标已缓存时可加 `--offline`，
+Verifier 默认核对 `IU-2026.3.1`（传 `-PverifyLocalIde=<IDE 目录>` 时改用指定本地 IDE）、`IU-2023.2.8` 与中间版本 `IU-2024.3.6`、`IU-2025.3.6.1`（可传 `-Pverifier253Path`）、`IU-2026.1.5`（可传 `-Pverifier261Path`）；
+加 `-PverifyCrossProduct=true` 同时调查 WebStorm 2026.2。也可直接用离线 `verifier-cli` 单独核对已缓存目录，避免触发未缓存目标下载。目标已缓存时可加 `--offline`，
 避免远端元数据 TLS 故障；仍须区分依赖无法解析和完成扫描。不删除目标绕过错误。报告须区分 compatibility problems、internal API、deprecated/experimental 与环境错误。详细结果由本轮执行记录持有。
 
 来源：[签名文档](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html)、[发布文档](https://plugins.jetbrains.com/docs/intellij/publishing-plugin.html)、[审核准则](https://plugins.jetbrains.com/docs/marketplace/approval-guidelines.html)。
