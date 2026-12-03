@@ -5,7 +5,7 @@ import java.security.MessageDigest
 //
 // Install range: IU-232 … IU-263.* (maintainer IDEs).
 // Compile against platformType/platformVersion (default IU 2026.2.1; override via
-// -PplatformVersion=2026.3.1 or -PlocalPlatformPath=<IDE dir>) with Java 17 bytecode
+// -PplatformVersion=2026.3 or -PlocalPlatformPath=<IDE dir>) with Java 17 bytecode
 // so IU-232 can load the class files (Java 25 bytecode would be rejected).
 
 plugins {
@@ -103,7 +103,7 @@ intellijPlatform {
             if (verifyLocalIde != null) {
                 local(file(verifyLocalIde))
             } else {
-                create("IU", "2026.3.1")
+                create("IU", "2026.3")
             }
             create("IU", "2023.2.8")
             create("IU", "2024.3.6")

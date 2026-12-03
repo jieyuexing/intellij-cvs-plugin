@@ -9,7 +9,7 @@ def check(text: str) -> None:
     assert "Applications/IntelliJ IDEA" not in text, "不得写死本机 IDEA 路径"
     assert "localPlatformPath" in text, "缺少显式本地平台参数 localPlatformPath"
     assert 'create("IU", "2023.2.8")' in text, "缺少 IDEA 下界"
-    assert 'create("IU", "2026.3.1")' in text, "缺少 IDEA 上界"
+    assert 'create("IU", "2026.3")' in text, "缺少 IDEA 上界"
     assert "verifyLocalIde" in text, "缺少可选本地 verifier 覆盖参数 verifyLocalIde"
     assert 'create("IU", "2024.3.6")' in text, "缺少 IDEA 中间版本"
     assert 'create("WS", "2026.2")' in text, "缺少非 Java IDE"

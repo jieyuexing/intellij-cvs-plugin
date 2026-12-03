@@ -89,7 +89,7 @@ smartcvs-src/messages/SmartCvsSrcBundle_zh.properties
 
 | 优先级 | 维护者在用版本 | 平台线（约） | 用途 |
 | --- | --- | --- | --- |
-| **Primary（常用）** | IntelliJ IDEA **2026.3.x** | **263.*** | 维护者本机运行；本地用其编译须显式传 `-PlocalPlatformPath=<IDE 目录>` 或 `-PplatformVersion=2026.3.1`（bundled `com.intellij.platform.vcs` + JBR 25） |
+| **Primary（常用）** | IntelliJ IDEA **2026.3.x** | **263.*** | 维护者本机运行；本地用其编译须显式传 `-PlocalPlatformPath=<IDE 目录>` 或 `-PplatformVersion=2026.3`（bundled `com.intellij.platform.vcs` + JBR 25） |
 | **Release Baseline** | IntelliJ IDEA **2026.2.1** | **262.*** | 默认与发版编译基线（按 `gradle.properties` 的 `platformVersion` 解析，不自动探测本机 IDE） |
 | **Secondary** | IntelliJ IDEA **2023.2.8** | **232.*** | 安装范围含 232；产出 **Java 17** 字节码 |
 

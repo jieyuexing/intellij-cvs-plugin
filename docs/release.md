@@ -115,10 +115,10 @@ Gradle `signing` 使用 `privateKeyFile`、`certificateChainFile` 和环境变�
 分支 `adapt-263` 已含构建脚本双平台分支、`pluginUntilBuild=263.*`、`getMergeProvider()` 修复和对 `com.intellij.platform.vcs` 的可选依赖。已定：编译基线保持 2026.2.1，版本号 `262.0.11`。发版前未完成：
 
 - 构建脚本改为按参数选平台、默认 `platformVersion`，不再优先用本机 IDE；维护者 Mac 缓存一份 2026.2.1 平台，`release.py prepare` 才会按基线编译。
-- 用按 2026.2.1 编出（含 `instrumentCode`）的包，在真实 2026.2.1 里装一次：插件加载、可选依赖无告警、`.form` 配置对话框能打开；再对 2026.2.1 与 2026.3.1 各跑一次 Plugin Verifier。
+- 用按 2026.2.1 编出（含 `instrumentCode`）的包，在真实 2026.2.1 里装一次：插件加载、可选依赖无告警、`.form` 配置对话框能打开；再对 2026.2.1 与 2026.3 各跑一次 Plugin Verifier。
 - 发布（GitHub Release 与 Marketplace 上传）另等维护者授权。
 
-已有证据：按 2026.3.1 编出的包对 2026.3.1 的 Plugin Verifier 1.411 结果为 0 条兼容性问题（不加可选依赖时 284 条）；2026.3.1 隔离沙箱里插件加载正常、冲突文件的 Resolve 能打开合并对话框；分支上手动触发的 Windows CI 在 2026.2.1 上构建通过，离线测试仍是三条旧失败。
+已有证据（2026.3 侧用的是本机 2026.3.1 RC，263.8311.100）：按它编出的包对它的 Plugin Verifier 1.411 结果为 0 条兼容性问题（不加可选依赖时 284 条）；它的隔离沙箱里插件加载正常、冲突文件的 Resolve 能打开合并对话框；分支上手动触发的 Windows CI 在 2026.2.1 上构建通过，离线测试仍是三条旧失败。
 
 Marketplace 截图：维护者已在插件页上传 6 张（项目树与本地变更、文件历史、注解、与仓库版本比较、配置 CVS 根、CVS 菜单），均取自自建示例仓库，不含真实项目信息。
 
@@ -140,11 +140,11 @@ python3 -B scripts/release.py marketplace --first-upload-completed --receipt "$T
 ```bash
 python3 -B scripts/test_release.py
 ./gradlew --no-daemon --console=plain verifyPlugin
-# 用本机已装 IDE 替代下载上界 2026.3.1 时显式传入：
+# 用本机已装 IDE 替代下载上界 2026.3 时显式传入：
 ./gradlew --no-daemon --console=plain verifyPlugin -PverifyLocalIde="$HOME/Applications/IntelliJ IDEA.app"
 ```
 
-Verifier 默认核对 `IU-2026.3.1`（传 `-PverifyLocalIde=<IDE 目录>` 时改用指定本地 IDE）、`IU-2023.2.8` 与中间版本 `IU-2024.3.6`、`IU-2025.3.6.1`（可传 `-Pverifier253Path`）、`IU-2026.1.5`（可传 `-Pverifier261Path`）；
+Verifier 默认核对 `IU-2026.3`（传 `-PverifyLocalIde=<IDE 目录>` 时改用指定本地 IDE）、`IU-2023.2.8` 与中间版本 `IU-2024.3.6`、`IU-2025.3.6.1`（可传 `-Pverifier253Path`）、`IU-2026.1.5`（可传 `-Pverifier261Path`）；
 加 `-PverifyCrossProduct=true` 同时调查 WebStorm 2026.2。也可直接用离线 `verifier-cli` 单独核对已缓存目录，避免触发未缓存目标下载。目标已缓存时可加 `--offline`，
 避免远端元数据 TLS 故障；仍须区分依赖无法解析和完成扫描。不删除目标绕过错误。报告须区分 compatibility problems、internal API、deprecated/experimental 与环境错误。详细结果由本轮执行记录持有。
 
