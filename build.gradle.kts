@@ -114,54 +114,40 @@ intellijPlatform {
             <p><b>262.0.10</b></p>
             <ul>
               <li>Fix an IllegalArgumentException ("Fraction is expected to be null or a value in [0.0; 1.0]") during update on IntelliJ IDEA 2026.2: a file scanned twice was counted twice in the update progress, pushing it above 1.0. Duplicates are now counted once and the reported progress is kept within [0, 1].</li>
-              <li>修复 IntelliJ IDEA 2026.2 上更新时抛出 IllegalArgumentException（“Fraction is expected to be null or a value in [0.0; 1.0]”）：同一文件被扫描两次时在更新进度里被算了两次，进度超过 1.0。现在重复文件只算一次，上报的进度限制在 [0, 1] 内。</li>
             </ul>
             <p><b>262.0.9</b></p>
             <ul>
               <li>Fix updates aborting midway when the server removes or overwrites a locally read-only file on IntelliJ IDEA 2026.2: the read-only attribute is changed on the file itself again instead of through the VFS outside a write action.</li>
-              <li>修复 IntelliJ IDEA 2026.2 上服务器删除或覆盖本地只读文件时更新中途中断：只读属性改回直接设置在文件上，不再在写动作之外经 VFS 修改。</li>
             </ul>
             <p><b>262.0.8</b></p>
             <ul>
               <li>Recognize tracked CVS subdirectories as part of their parent working copy while retaining independent nested checkouts.</li>
               <li>Automatically remove redundant CVS directory mappings only when their parent remains owned by CVS; preserve child-only, other VCS and none mappings, with before/after history for rollback.</li>
-              <li>CVS 受管子目录归属父工作副本，不再误判为独立根；独立嵌套 checkout 仍可发现。</li>
-              <li>仅在父目录仍归 CVS 管理时自动收敛多余的 CVS 目录映射；保留仅映射子目录、其他 VCS 和 none 的边界，并记录变更前后映射以便回退。</li>
             </ul>
             <p><b>262.0.7</b></p>
             <ul>
               <li>Stop re-uploading files whose timestamps drifted but whose content is unchanged (for example after copying a working copy): content hashes are cached locally, and the server's confirmation repairs the recorded timestamps.</li>
               <li>Plain updates that would upload more than 20 MB now run in batches with per-batch progress; finished batches persist even if the update is canceled. Merge, clean-copy, sticky, revision/date and keyword updates still run as a single request.</li>
-              <li>时间戳漂移但内容未变的文件（例如复制过工作副本后）不再每次更新都整份上传：本地缓存内容哈希，并借服务器确认修复记录的时间戳。</li>
-              <li>普通更新的上传量超过 20 MB 时分批执行并显示每批进度，取消后已完成的批次仍然保留；带合并、干净副本、粘性标记、版本/日期或关键字替换选项的更新仍一次执行。</li>
             </ul>
             <p><b>262.0.6</b></p>
             <ul>
               <li>Fix update, history and other operations hanging forever once the server stayed silent longer than the read timeout; they now fail with the timeout error and remain cancellable.</li>
               <li>Raise the default timeout from 10 to 300 seconds; the connect timeout stays capped at 10 seconds.</li>
-              <li>修复服务器静默超过读超时后更新、历史等操作永久卡住的问题；现在会报超时错误，且可随时取消。</li>
-              <li>默认超时由 10 秒调为 300 秒；建立连接的超时仍最多 10 秒。</li>
             </ul>
             <p><b>262.0.5</b></p>
             <ul>
               <li>Remove the remaining internal root API overrides. Detect CVS roots through public APIs and automatically expand container mappings after a complete, cancellable background scan.</li>
               <li>Keep nested working-copy changes visible and preserve IDEA 2023.2 dirty-scope handling. Mapping migration is idempotent and records its before/after paths for rollback.</li>
-              <li>移除剩余的内部根 API 覆写，改用公开 API；可取消的后台扫描完整结束后，自动将容器映射展开为工作副本根映射。</li>
-              <li>保留嵌套工作副本改动与 IDEA 2023.2 的 dirty-scope 处理；映射迁移幂等，并保存前后路径以便回退。</li>
             </ul>
             <p><b>262.0.4</b></p>
             <ul>
               <li>Replace IntelliJ Platform Internal API usages (CharsetToolkit, SLRUCache, FileChooserFactoryImpl, ChangesUtil, ActionsBundle, IdeBundle) with public APIs or plugin-owned code; behavior is kept.</li>
               <li>Move remaining hard-coded UI texts to the plugin bundle; English and Chinese UI follow the IDE language.</li>
-              <li>将 IntelliJ 平台内部 API（CharsetToolkit、SLRUCache、FileChooserFactoryImpl、ChangesUtil、ActionsBundle、IdeBundle）替换为公开 API 或插件自有实现，行为保持不变。</li>
-              <li>剩余写死的界面文字改为插件语言包；中英文界面随 IDE 语言切换。</li>
             </ul>
             <p><b>262.0.3</b></p>
             <ul>
               <li>Prevent canceled or failed CVS content requests from caching an empty or partial diff baseline.</li>
               <li>Ignore and refresh zero-byte BaseRevisions caches left by earlier versions.</li>
-              <li>取消或失败的 CVS 内容请求不再缓存空的或部分的 diff 基线。</li>
-              <li>忽略并刷新早期版本留下的零字节 BaseRevisions 缓存。</li>
             </ul>
         """.trimIndent()
 

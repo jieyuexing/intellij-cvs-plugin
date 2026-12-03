@@ -132,7 +132,7 @@ JetBrains moved CVS out of the main IntelliJ IDEA tree in 2019.2, [deprecated it
 
 - This is a community restart, not a promise of support for every IDE release.
 - The maintainer prioritizes the IDE versions in the **Active** rows; issues and pull requests for other versions are welcome but may wait for verification.
-- Original code and CVS behavior are kept by default; changes are minimal and reversible. Contributor rules: [AGENTS.md](AGENTS.md).
+- Original code and CVS behavior are kept by default; changes are minimal and reversible. Contributor rules: [AGENTS.md](AGENTS.md) (in Chinese).
 
 ## Status
 
@@ -140,9 +140,9 @@ JetBrains moved CVS out of the main IntelliJ IDEA tree in 2019.2, [deprecated it
 - [x] Install and root-discovery smoke on IDEA 2023.2.8 and 2026.2
 - [x] Chinese UI bundles switched by IDE language
 - [x] GitHub update channel and signed releases
-- [x] Listed on JetBrains Marketplace (approved since `262.0.6`, see [docs/release.md](docs/release.md))
+- [x] Listed on JetBrains Marketplace (approved since `262.0.6`, see [docs/release.md](docs/release.md), in Chinese)
 - [ ] Large-directory rollback smoke on 2023.2.8 and 2026.2 (batched restore, visible Cancel, partial-cancel recovery, no `.#file.revision` leftovers)
-- [ ] Rust Phase 0: Java baseline profiling and go/no-go decision ([roadmap](docs/rust-performance-roadmap.md); planning only)
+- [ ] Rust Phase 0: Java baseline profiling and go/no-go decision ([roadmap](docs/rust-performance-roadmap.md), in Chinese; planning only)
 
 ## Development
 
@@ -157,7 +157,7 @@ python3 scripts/check_rust_roadmap.py
 
 The Gradle `test` task is disabled. Tests are the `*_test.py` scripts under `testSource/com/intellij/cvsSupport2/`: each one compiles a small Java harness against the production sources and runs it, for example `python3 testSource/com/intellij/cvsSupport2/progress_overshoot_test.py`. Most need only `JAVA_HOME`; set `CVS_IDEA_LIB` to the IDE's `lib` directory when the IDE is not at the default macOS location. [.github/workflows/windows-tests.yml](.github/workflows/windows-tests.yml) runs them on Windows and shows which scripts take the IDE path as an argument or need a `cvs` binary.
 
-Releases go through `scripts/release.py prepare|publish`; signing, the GitHub update channel and Marketplace uploads are described in [docs/release.md](docs/release.md). Platform notes: [docs/platform-2026.2-notes.md](docs/platform-2026.2-notes.md) · task boundaries: [docs/task-mechanism.md](docs/task-mechanism.md).
+Releases go through `scripts/release.py prepare|publish`; signing, the GitHub update channel and Marketplace uploads are described in [docs/release.md](docs/release.md) (in Chinese). Platform notes: [docs/platform-2026.2-notes.md](docs/platform-2026.2-notes.md) · task boundaries: [docs/task-mechanism.md](docs/task-mechanism.md) (in Chinese).
 
 | Path | Role |
 | --- | --- |

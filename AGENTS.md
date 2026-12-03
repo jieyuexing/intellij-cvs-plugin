@@ -80,7 +80,7 @@ smartcvs-src/messages/SmartCvsSrcBundle_zh.properties
 校验：`python3 scripts/check_i18n_keys.py`  
 任务机制：`docs/task-mechanism.md`（本仓 `README.md` Status / `README_ZH.md`「状态」）
 
-`plugin.xml` 的 `<description>`、Marketplace 长文案可中英分场景维护，但 **IDE 内 label 以 Bundle 为准**。
+`plugin.xml` 的 `<description>` 与更新说明（`build.gradle.kts` 的 `changeNotes`）只写英文，中文说明放 `README_ZH.md`，描述末尾链过去（用户 12-03：Marketplace 评论反馈“Help is in chinese”后按推荐定）；**IDE 内 label 以 Bundle 为准**，三个 Bundle 都继承 `DynamicBundle`、跟随 IDE 界面语言。
 
 ### P-04 版本与目标 IDE
 

@@ -15,36 +15,24 @@
  */
 package org.netbeans.lib.cvsclient;
 
-import com.intellij.AbstractBundle;
+import com.intellij.DynamicBundle;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.PropertyKey;
 
-import java.lang.ref.Reference;
-import java.lang.ref.SoftReference;
-import java.util.ResourceBundle;
-
 /**
  * @author lesya
  */
-public class SmartCvsSrcBundle {
+public class SmartCvsSrcBundle extends DynamicBundle {
 
   public static String message(@NotNull @PropertyKey(resourceBundle = PATH_TO_BUNDLE) String key, Object @NotNull ... params) {
-    return AbstractBundle.message(getBundle(), key, params);
+    return INSTANCE.getMessage(key, params);
   }
 
-  private static Reference<ResourceBundle> ourBundle;
   @NonNls protected static final String PATH_TO_BUNDLE = "messages.SmartCvsSrcBundle";
+  private static final SmartCvsSrcBundle INSTANCE = new SmartCvsSrcBundle();
 
   private SmartCvsSrcBundle() {
-  }
-
-  private static ResourceBundle getBundle() {
-    ResourceBundle bundle = com.intellij.reference.SoftReference.dereference(ourBundle);
-    if (bundle == null) {
-      bundle = ResourceBundle.getBundle(PATH_TO_BUNDLE);
-      ourBundle = new SoftReference<>(bundle);
-    }
-    return bundle;
+    super(PATH_TO_BUNDLE);
   }
 }
