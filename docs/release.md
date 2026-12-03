@@ -106,19 +106,15 @@ Gradle `signing` 使用 `privateKeyFile`、`certificateChainFile` 和环境变�
 - 2026-10-12：`262.0.8`（`CvsRootChecker.isRoot` 不再把受管子目录当根；扫描时收敛父目录已归 CVS 的冗余子目录映射并记入映射历史）修复 262.0.5 起两个本地工作副本分别累积的 800 条、127 条子目录映射。按用户指示未先在本机 IDEA 冒烟，由协调者依次运行 `release.py prepare`、`publish`、`marketplace`：GitHub Release 与 raw XML 均校验一致；Marketplace 上传为 update `1191906`，提交时 `approve=false`，等待审核。污染项目的实机收敛验收待装入本机 IDEA 后完成。
 - 2026-11-24：`262.0.9`（`FileReadOnlyHandler` 改回 `NioFiles.setReadOnly`，修复 2026.2 上删除或覆盖本地只读文件时更新中断，issue #1）。发版前 Windows CI（`.github/workflows/windows-tests.yml`）上 `readonly_handler_test` 通过；未在本机 IDEA 冒烟。`prepare` 首次因 `git ls-remote` 连接被断失败，换回执名重跑通过；`publish` 推送版本提交与 tag 后，`gh release create` 上传 zip 遇 HTTP 408，gh 已删掉草稿。按「失败与人工恢复」第 2、3 步：确认 Release 不存在后人工创建并上传，下载核对 SHA-256 与回执一致，再按精确 SHA 推送 XML 提交；raw XML 约 7 分钟后（CDN `max-age=300`）逐字节一致。用户授权后上传 Marketplace（update `1227693`，提交时 `approve=false`，等待审核）：`marketplace` 要求 HEAD 正是 XML 提交，而发版记录提交已推送在其后，故临时 `git reset --keep <XML 提交>` 上传后再 `git merge --ff-only origin/main` 回到远端头；入口需 `JAVA_HOME` 指向 JBR 25，JDK 8 下 `verifyPluginSignature` 报 Gradle 需 JVM 17。
 - 2026-12-03：`262.0.10`（更新进度处理器不再把重复扫描到的文件算两次，交给 IDE 的进度限制在 [0, 1]，修复 2026.2 上更新时抛 `IllegalArgumentException`，issue #2）。发版前 `progress_overshoot_test` 在本机与 Windows CI 通过，CI 整体仍因 `change_scope_test`、`root_discovery_lifecycle_test`、`root_mappings_test` 三条既有失败为红；未在本机 IDEA 冒烟。`prepare`、`publish` 各一次通过，GitHub Release 的 zip SHA-256 与 raw XML 均核对一致。用户授权后同日用 `release.py marketplace` 上传 Marketplace（`publishPlugin` 成功，等待审核；公开接口不列未批准版本，update id 未取）：仍需临时 `git reset --keep <XML 提交>`，传完 `git merge --ff-only origin/main`。
+- 2026-12-03：`262.0.11`（安装范围扩到 263.*，2026.3 上对 `com.intellij.platform.vcs` 为可选依赖；修复 `getMergeProvider()` 空值判断写反导致冲突文件无法打开合并对话框；描述与更新说明只用英文）。按 2026.2.1 基线编译（含 `instrumentCode`，23 个 `.form` 类已织入，Java 17 字节码）。发版前：Plugin Verifier 1.411 对 2026.2.1 与本机 2026.3.1 RC 均为 0 兼容性问题；2026.2.1 隔离沙箱里插件加载、可选依赖按规则排除、配置与合并对话框能打开；PR #3 的 Linux（2026.2.1、2026.3）与 Windows CI 全绿。`prepare` 前两次因经本机代理的 SSH `ls-remote` 间歇断开失败，第三次通过；`publish` 推送版本提交与 tag、建 Release 后，在核对公开资产时 TLS 断开退出；按「失败与人工恢复」第 3 步只读核对 main/tag 指向版本提交、下载 zip 的 SHA-256 与回执一致后，按精确 SHA 推送 XML 提交，raw XML 第二次读取逐字节一致。随后 `release.py marketplace` 上传成功（`publishPlugin` 成功，等待审核）。
 - 查询方法（需要钥匙串中的 `jetbrains-marketplace-token`，令牌经管道传给 curl，不进入 argv）：`GET https://plugins.jetbrains.com/api/verifications/update/<updateId>?verificationType=INTELLIJ_COMPATIBILITY&verificationType=IDE_PERFORMANCE`，请求头 `Authorization: Bearer <token>`，返回每个 IDE 的 `resultType` 和 `verificationVerdict`。完整报告 `fullVerificationResultUrl` 会 301 跳转到 `https://downloads.marketplace.jetbrains.com/files/<pluginId>/<updateId>/verification/<ideVersion>/<verifier>/verifier.json`，该地址无需认证即可下载，internal API 明细在其中。
 - 262.0.3 的 Marketplace Compatibility verification（Verifier 1.410，仅 IntelliJ IDEA）：2026.2.3 的 IDE 实机运行为 Success；静态检查的 internal API 数量为 2026.2.3 32、2026.1.5 24、2025.3.6.1 24、2025.2.6.3/2025.1.7.2/2024.3.7.1 20、2024.2.6 6、2024.1.7/2023.3.8 4、2023.2.8 0（仅 Warnings）。每个版本都只有 1 条 compatibility warning（历史包名），没有 compatibility problem。状态为 Problems 仅由 internal API 引起，scheduled-for-removal 与 deprecated 只算 Warnings。
 - 2026-10-09 提交 `5a7ad5e`：`ActionsBundle`/`IdeBundle` 改为插件自有中英文 key，`check_i18n_keys.py` 防回退；IU-262 内部 API 32 → 23，IU-232 仍为 0。剩余 23 处（`CharsetToolkit` 14、`SLRUCache` 4、`FileChooserFactoryImpl` 2、`AbstractVcs` 覆写 2、`ChangesUtil` 1）清零后发 `262.0.4`，再上传 Marketplace。
 
-### 支持 2026.3 的下一版（`262.0.11`）
+### 2026.3 支持的未完成事项
 
-分支 `adapt-263` 已含构建脚本双平台分支、`pluginUntilBuild=263.*`、`getMergeProvider()` 修复和对 `com.intellij.platform.vcs` 的可选依赖。已定：编译基线保持 2026.2.1，版本号 `262.0.11`。发版前未完成：
-
-- 构建脚本改为按参数选平台、默认 `platformVersion`，不再优先用本机 IDE；维护者 Mac 缓存一份 2026.2.1 平台，`release.py prepare` 才会按基线编译。
-- 用按 2026.2.1 编出（含 `instrumentCode`）的包，在真实 2026.2.1 里装一次：插件加载、可选依赖无告警、`.form` 配置对话框能打开；再对 2026.2.1 与 2026.3 各跑一次 Plugin Verifier。
-- 发布（GitHub Release 与 Marketplace 上传）另等维护者授权。
-
-已有证据（2026.3 侧用的是本机 2026.3.1 RC，263.8311.100）：按它编出的包对它的 Plugin Verifier 1.411 结果为 0 条兼容性问题（不加可选依赖时 284 条）；它的隔离沙箱里插件加载正常、冲突文件的 Resolve 能打开合并对话框；分支上手动触发的 Windows CI 在 2026.2.1 上构建通过，离线测试仍是三条旧失败。
+- 正式版 2026.3（263.7307.*）上没有跑过 Plugin Verifier，也没有实机装过；此前 2026.3 侧的核对与沙箱验证都用本机 2026.3.1 RC（263.8311.100）。CI 只按正式版 2026.3 编译并跑离线测试。
+- Windows 实机装包冒烟未做，等维护者的 Windows 机器装上 IDEA 后按需做。
 
 Marketplace 截图：维护者已在插件页上传 6 张（项目树与本地变更、文件历史、注解、与仓库版本比较、配置 CVS 根、CVS 菜单），均取自自建示例仓库，不含真实项目信息。
 
