@@ -95,6 +95,7 @@ smartcvs-src/messages/SmartCvsSrcBundle_zh.properties
 
 - 安装元数据：`pluginSinceBuild=232` / `pluginUntilBuild=263.*`（维护机都能装）。
 - `plugin.xml` 对 `com.intellij.platform.vcs` 的依赖必须保持可选：这个插件 2026.3 才有，写成必需会让 2026.2 及更早装不上；运行时靠别名 `com.intellij.modules.vcs` 已够，加它只为让 Plugin Verifier 在 2026.3 上认出 VCS 类（`plugin_dependencies_test.py` 守护）。
+- 验证分工：GitHub 托管 CI（Linux 与 Windows）负责编译与离线测试；维护者 Mac 负责签名、发版和 macOS 实机冒烟；Windows 实机冒烟在维护者的 Windows 机器上按需做。不设自托管 runner，不另建构建机。
 - 构建说明：`docs/platform-2026.2-notes.md`。
 - 注意：源码按 262/263 双端兼容编译；232 上个别新 API 路径可能运行期才暴露问题，优先修双端兼容。
 - 核心回归路径：checkout / update / commit / diff / history。
