@@ -25,6 +25,9 @@
 
   <depends>com.intellij.modules.lang</depends>
   <depends>com.intellij.modules.vcs</depends>
+  <!-- Optional on purpose: this plugin id only exists since 2026.3 (VCS moved out of the core plugin).
+       The alias above is enough at runtime; this line lets Plugin Verifier resolve the VCS classes on 2026.3. -->
+  <depends optional="true" config-file="cvs-platform-vcs.xml">com.intellij.platform.vcs</depends>
 
   <extensions defaultExtensionNs="com.intellij">
     <registryKey key="cvs.roots.refresh.uses.vfs" defaultValue="true"
