@@ -356,7 +356,7 @@ public final class CvsVcs2 extends AbstractVcs implements TransactionProvider, E
 
   @Override
   public MergeProvider getMergeProvider() {
-    if (myMergeProvider != null) {
+    if (myMergeProvider == null) {
       myMergeProvider = new CvsMergeProvider();
     }
     return myMergeProvider;
