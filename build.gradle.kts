@@ -4,7 +4,8 @@ import java.security.MessageDigest
 // Fork of: https://github.com/JetBrains/intellij-obsolete-plugins/tree/master/cvs
 //
 // Install range: IU-232 … IU-263.* (maintainer IDEs).
-// Compile against local 2026.2/2026.3 or CI 2026.2.1 with Java 17 bytecode
+// Compile against platformType/platformVersion (default IU 2026.2.1; override via
+// -PplatformVersion=2026.3.1 or -PlocalPlatformPath=<IDE dir>) with Java 17 bytecode
 // so IU-232 can load the class files (Java 25 bytecode would be rejected).
 
 plugins {
@@ -50,30 +51,22 @@ dependencies {
     implementation(files("lib/trilead-ssh2-build213.jar"))
 
     intellijPlatform {
-        // Prefer local 2026.2 or 2026.3 for compile classpath; CI falls back to platformVersion (2026.2.1).
-        val localCandidates = listOf(
-            file("${System.getProperty("user.home")}/Applications/IntelliJ IDEA.app"),
-            file("/Applications/IntelliJ IDEA.app"),
-            file("/Applications/IntelliJ IDEA Ultimate.app"),
-        )
-        val versionPattern = Regex(""""version"\s*:\s*"(2026\.[23][^"]*)"""")
-        val localIde = localCandidates.mapNotNull { app ->
-            val info = app.resolve("Contents/Resources/product-info.json")
-            val match = if (info.isFile) versionPattern.find(info.readText()) else null
-            match?.let { app to it.groupValues[1] }
-        }.firstOrNull()
-        val activePlatformVersion = if (localIde != null) {
-            localIde.second
+        val localPlatformPath = providers.gradleProperty("localPlatformPath").orNull
+        val activePlatformVersion = if (localPlatformPath != null) {
+            val localIdeDir = file(localPlatformPath)
+            val info = localIdeDir.resolve("Contents/Resources/product-info.json").let {
+                if (it.isFile) it else localIdeDir.resolve("product-info.json")
+            }
+            require(info.isFile) { "localPlatformPath 缺少 product-info.json: $localIdeDir" }
+            val match = Regex(""""version"\s*:\s*"([^"]+)"""").find(info.readText())
+                ?: error("无法从 ${info.absolutePath} 读取版本")
+            local(localIdeDir)
+            match.groupValues[1]
         } else {
-            providers.gradleProperty("platformVersion").orElse("2026.2.1").get()
-        }
-        if (localIde != null) {
-            local(localIde.first)
-        } else {
-            create(
-                providers.gradleProperty("platformType").orElse("IU"),
-                providers.gradleProperty("platformVersion").orElse("2026.2.1"),
-            )
+            val type = providers.gradleProperty("platformType").orElse("IU")
+            val ver = providers.gradleProperty("platformVersion").orElse("2026.2.1")
+            create(type, ver)
+            ver.get()
         }
 
         pluginVerifier()
@@ -106,7 +99,12 @@ intellijPlatform {
     // 两代维护目标加中间版本；跨产品调查通过显式开关运行。
     pluginVerification {
         ides {
-            local(file("${System.getProperty("user.home")}/Applications/IntelliJ IDEA.app"))
+            val verifyLocalIde = providers.gradleProperty("verifyLocalIde").orNull
+            if (verifyLocalIde != null) {
+                local(file(verifyLocalIde))
+            } else {
+                create("IU", "2026.3.1")
+            }
             create("IU", "2023.2.8")
             create("IU", "2024.3.6")
             // 可传已校验发行包路径离线验证；默认仍下载同一精确版本。
