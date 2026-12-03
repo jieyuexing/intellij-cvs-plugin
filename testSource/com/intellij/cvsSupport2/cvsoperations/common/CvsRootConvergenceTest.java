@@ -58,7 +58,7 @@ public final class CvsRootConvergenceTest {
     Files.writeString(path.resolve("CVS/Repository"), repository + "\n");
   }
   private static VcsDirectoryMapping mapping(Path path, String vcs) {
-    return new VcsDirectoryMapping(path.toString(), vcs);
+    return new VcsDirectoryMapping(path.toAbsolutePath().normalize().toString().replace('\\', '/'), vcs);
   }
   private static void check(boolean value, String message, List<String> failures) {
     if (!value) failures.add(message);
