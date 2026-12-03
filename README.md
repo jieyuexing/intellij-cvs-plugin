@@ -53,6 +53,8 @@ Releases since `262.0.2` are signed with a self-signed certificate ([docs/signin
 
 Install range: build `232` – `262.*` (IntelliJ IDEA 2023.2 – 2026.2). Versions follow the IDEA train: `262.x` is built against IDEA 2026.2.
 
+The Marketplace also offers the plugin for other JetBrains IDEs in the same build range (PyCharm, WebStorm, GoLand and others). They can install it, but they are not tested.
+
 ### Target IDE versions
 
 Only the **Active** rows are built and tested by the maintainer; other versions inside the install range are best effort.

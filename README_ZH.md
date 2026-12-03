@@ -53,6 +53,8 @@ https://raw.githubusercontent.com/jieyuexing/intellij-cvs-plugin/main/updatePlug
 
 安装范围：build `232` – `262.*`（IntelliJ IDEA 2023.2 – 2026.2）。版本号跟随 IDEA 版本线：`262.x` 基于 IDEA 2026.2 构建。
 
+Marketplace 也向同一构建范围内的其他 JetBrains IDE（PyCharm、WebStorm、GoLand 等）提供本插件。这些 IDE 可以安装，但未经测试。
+
 ### 目标 IDE 版本
 
 只有 **Active** 行由维护者构建和测试；安装范围内的其他版本尽力支持。
