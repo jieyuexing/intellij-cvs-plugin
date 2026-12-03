@@ -88,6 +88,15 @@ IDEA 2023.2.8 自带 JBR 17.0.12。展开很大的 Changes 树可能触发 [JBR-
 
 如果不需要 VoiceOver 和 IDE 辅助功能，可在 **Help → Edit Custom VM Options** 中加入 `-Dsun.awt.mac.a11y.enabled=false` 后重启。否则请使用更新的 IDE/JBR，并在刷新前折叠大的 Changes 树。
 
+## 报告问题
+
+请在 [GitHub](https://github.com/jieyuexing/intellij-cvs-plugin/issues) 提 issue，并附上：
+
+- 关于对话框里的 IDE 构建号（例如 `IU-262.11879.100`）和操作系统；
+- **Settings → Plugins → Installed** 中显示的 OpenCVS 版本；
+- 执行了什么操作（更新、提交等），对象是整个项目、若干目录还是单个文件；
+- 完整的异常堆栈，或 `idea.log` 的相关片段（**Help → Show Log in Finder/Explorer**）。
+
 ## 版本记录
 
 | 版本 | 日期 | 变更 |
@@ -143,6 +152,8 @@ python3 scripts/check_rust_roadmap.py
 ./gradlew buildPlugin            # build/distributions/intellij-cvs-plugin-<version>.zip
 ./gradlew verifyPlugin           # 用 Plugin Verifier 检查 IDEA 2026.2 与 2023.2.8
 ```
+
+Gradle 的 `test` 任务已关闭。测试是 `testSource/com/intellij/cvsSupport2/` 下的 `*_test.py` 脚本：每个脚本针对生产源码编译一个小的 Java 测试程序并运行，例如 `python3 testSource/com/intellij/cvsSupport2/progress_overshoot_test.py`。多数只需要 `JAVA_HOME`；IDE 不在 macOS 默认位置时，把 `CVS_IDEA_LIB` 设为 IDE 的 `lib` 目录。[.github/workflows/windows-tests.yml](.github/workflows/windows-tests.yml) 在 Windows 上运行这些脚本，其中可以看到哪些脚本要以 IDE 路径为参数、哪个需要 `cvs` 可执行文件。
 
 发版通过 `scripts/release.py prepare|publish` 完成；签名、GitHub 更新渠道和 Marketplace 上传见 [docs/release.md](docs/release.md)。平台说明：[docs/platform-2026.2-notes.md](docs/platform-2026.2-notes.md) · 任务边界：[docs/task-mechanism.md](docs/task-mechanism.md)。
 

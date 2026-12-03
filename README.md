@@ -88,6 +88,15 @@ IDEA 2023.2.8 ships JBR 17.0.12. A large expanded Changes tree can trigger [JBR-
 
 If VoiceOver and IDE accessibility are not needed, add `-Dsun.awt.mac.a11y.enabled=false` in **Help → Edit Custom VM Options** and restart. Otherwise use a newer IDE/JBR and collapse the large Changes tree before refreshing.
 
+## Reporting issues
+
+Open an issue on [GitHub](https://github.com/jieyuexing/intellij-cvs-plugin/issues) and include:
+
+- the IDE build number from the About dialog (for example `IU-262.11879.100`) and the operating system;
+- the OpenCVS version shown under **Settings → Plugins → Installed**;
+- what you ran (update, commit, …) and on what: the whole project, some directories or single files;
+- the full stack trace, or the relevant part of `idea.log` (**Help → Show Log in Finder/Explorer**).
+
 ## Changelog
 
 | Version | Date | Changes |
@@ -143,6 +152,8 @@ python3 scripts/check_rust_roadmap.py
 ./gradlew buildPlugin            # build/distributions/intellij-cvs-plugin-<version>.zip
 ./gradlew verifyPlugin           # Plugin Verifier against IDEA 2026.2 and 2023.2.8
 ```
+
+The Gradle `test` task is disabled. Tests are the `*_test.py` scripts under `testSource/com/intellij/cvsSupport2/`: each one compiles a small Java harness against the production sources and runs it, for example `python3 testSource/com/intellij/cvsSupport2/progress_overshoot_test.py`. Most need only `JAVA_HOME`; set `CVS_IDEA_LIB` to the IDE's `lib` directory when the IDE is not at the default macOS location. [.github/workflows/windows-tests.yml](.github/workflows/windows-tests.yml) runs them on Windows and shows which scripts take the IDE path as an argument or need a `cvs` binary.
 
 Releases go through `scripts/release.py prepare|publish`; signing, the GitHub update channel and Marketplace uploads are described in [docs/release.md](docs/release.md). Platform notes: [docs/platform-2026.2-notes.md](docs/platform-2026.2-notes.md) · task boundaries: [docs/task-mechanism.md](docs/task-mechanism.md).
 
