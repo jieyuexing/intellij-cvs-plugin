@@ -73,11 +73,10 @@ public final class UpdateCommand extends AbstractCommand
            && keywordSubst == null && mergeRevision1 == null && mergeRevision2 == null;
   }
 
-  private List<List<UploadBatchPlanner.Upload<FileObject>>> planUploads(IClientEnvironment environment)
-    throws IOException {
+  private List<List<UploadBatchPlanner.Upload<FileObject>>> planUploads(ICvsFiles scanned, IClientEnvironment environment) {
     List<UploadBatchPlanner.Upload<FileObject>> uploads = new ArrayList<>();
     Set<FileObject> seen = new HashSet<>();
-    scanFileSystem(environment).visit(new ICvsFilesVisitor() {
+    scanned.visit(new ICvsFilesVisitor() {
       @Override public void handleDirectory(DirectoryObject directory) { checkCanceled.run(); }
       @Override public void handleFile(FileObject file, Entry entry, boolean exists) {
         checkCanceled.run();
@@ -115,12 +114,10 @@ public final class UpdateCommand extends AbstractCommand
     @Override public void binaryMessageSent(byte[] bytes) {}
   }
 
-  private boolean executeBatches(IRequestProcessor processor, IEventSender sender,
+  private boolean executeBatches(List<List<UploadBatchPlanner.Upload<FileObject>>> batches,
+                                IRequestProcessor processor, IEventSender sender,
                                 ICvsListenerRegistry registry, IClientEnvironment environment,
                                 IProgressViewer progress) throws CommandException, AuthenticationException {
-    final List<List<UploadBatchPlanner.Upload<FileObject>>> batches;
-    try { batches = planUploads(environment); }
-    catch (IOException e) { throw new IOCommandException(e); }
     for (int i = 0; i < batches.size(); i++) {
       checkCanceled.run();
       UpdateCommand batch = new UpdateCommand();
@@ -171,16 +168,17 @@ public final class UpdateCommand extends AbstractCommand
 	@Override
         public boolean execute(IRequestProcessor requestProcessor, IEventSender eventSender, ICvsListenerRegistry listenerRegistry, IClientEnvironment clientEnvironment, IProgressViewer progressViewer)
           throws CommandException, AuthenticationException {
-    if (canBatch() && !executeBatches(requestProcessor, eventSender, listenerRegistry, clientEnvironment, progressViewer)) {
-      return false;
+    ICvsFiles cvsFiles = null;
+    if (canBatch()) {
+      final ICvsFiles scanned = scan(clientEnvironment);
+      final List<List<UploadBatchPlanner.Upload<FileObject>>> batches = planUploads(scanned, clientEnvironment);
+      if (!executeBatches(batches, requestProcessor, eventSender, listenerRegistry, clientEnvironment, progressViewer)) {
+        return false;
+      }
+      // 一批都没执行时磁盘未变，直接复用估算扫描；执行过分批后 Entries 已变，必须照原样重扫
+      if (batches.isEmpty()) cvsFiles = scanned;
     }
-		final ICvsFiles cvsFiles;
-		try {
-			cvsFiles = scanFileSystem(clientEnvironment);
-		}
-		catch (IOException ex) {
-			throw new IOCommandException(ex);
-		}
+    if (cvsFiles == null) cvsFiles = scan(clientEnvironment);
 
 		final Requests requests = new Requests(CommandRequest.UPDATE, clientEnvironment);
 		requests.addArgumentRequest(isBuildDirectories(), "-d");
@@ -224,6 +222,15 @@ public final class UpdateCommand extends AbstractCommand
 					throw new IOCommandException(ex);
 				}
 			}
+		}
+	}
+
+	private ICvsFiles scan(IClientEnvironment clientEnvironment) throws IOCommandException {
+		try {
+			return scanFileSystem(clientEnvironment);
+		}
+		catch (IOException ex) {
+			throw new IOCommandException(ex);
 		}
 	}
 
