@@ -68,7 +68,8 @@ public class IOFilesBasedDirectoryPruner {
       }
     }
 
-    canPrune &= !containsFileEntries(file);
+    // 子目录已不能删时不必再读本目录 Entries；上面的递归必须保持不短路，它会删子目录
+    canPrune = canPrune && !containsFileEntries(file);
 
     if (!canPrune) return false;
 
