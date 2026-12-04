@@ -32,6 +32,11 @@ public class ReadWriteStatistics {
   private long mySentFromLastUpdateBytes = 0;
   private long myShownSentKBytes = 0;
 
+  private boolean myHasShown;
+  private boolean myLastShownReading;
+  private long myLastShownReadKBytes;
+  private long myLastShownSentKBytes;
+
   public static final int KB = 1024;
 
   public ReadWriteStatistics() {
@@ -50,7 +55,7 @@ public class ReadWriteStatistics {
       myShownReadKBytes = myReadBytes / KB;
     }
 
-    showProgress(getProgressReading());
+    showProgressIfChanged(true);
   }
 
   public void send(long bytes) {
@@ -60,7 +65,20 @@ public class ReadWriteStatistics {
       mySentFromLastUpdateBytes = 0;
       myShownSentKBytes = mySentBytes / KB;
     }
-    showProgress(getProgressSending());
+    showProgressIfChanged(false);
+  }
+
+  // 文案只由方向与两个已显示 KB 数决定；三者都没变就是同一句，不再拼串刷新
+  private void showProgressIfChanged(boolean reading) {
+    if (myHasShown && reading == myLastShownReading
+        && myShownReadKBytes == myLastShownReadKBytes && myShownSentKBytes == myLastShownSentKBytes) {
+      return;
+    }
+    myHasShown = true;
+    myLastShownReading = reading;
+    myLastShownReadKBytes = myShownReadKBytes;
+    myLastShownSentKBytes = myShownSentKBytes;
+    showProgress(reading ? getProgressReading() : getProgressSending());
   }
 
   private void showProgress(String mesasge) {

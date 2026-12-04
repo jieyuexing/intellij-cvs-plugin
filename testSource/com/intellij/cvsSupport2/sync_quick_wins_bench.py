@@ -9,8 +9,10 @@ import importlib.util
 from pathlib import Path
 import shutil
 import statistics
+import sys
 import tempfile
 
+sys.dont_write_bytecode = True  # 导入测试模块时不在 testSource 下留 __pycache__
 spec = importlib.util.spec_from_file_location("sync_quick_wins_test", Path(__file__).with_name("sync_quick_wins_test.py"))
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)

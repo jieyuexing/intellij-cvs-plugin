@@ -352,7 +352,7 @@ EXPECTED_EQUIVALENCE = {
     "Q4 修剪后目录树": "36:e89752cb687edad167c3b22688187e2d43ddfa4791e92a8ebb4851bcd0c8f692",
 }
 EXPECTED_COUNTS = {
-    "Q1 setText 次数": "11007",
+    "Q1 setText 次数": "6016",
     "Q2 未分批 全树扫描/isModified": "2/378",
     "Q2 已分批 全树扫描/isModified": "2/412",
     "Q3 LocalFiles 名单集合": "ArrayList",
