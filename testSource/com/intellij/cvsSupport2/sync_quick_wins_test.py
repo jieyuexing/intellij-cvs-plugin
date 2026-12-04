@@ -355,7 +355,7 @@ EXPECTED_COUNTS = {
     "Q1 setText 次数": "6016",
     "Q2 未分批 全树扫描/isModified": "1/378",
     "Q2 已分批 全树扫描/isModified": "2/412",
-    "Q3 LocalFiles 名单集合": "ArrayList",
+    "Q3 LocalFiles 名单集合": "LinkedHashSet",
     "Q4 Entries 读取（修剪判断/删条目）": "11/5",
 }
 

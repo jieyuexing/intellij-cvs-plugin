@@ -16,8 +16,8 @@ import org.netbeans.lib.cvsclient.IClientEnvironment;
 import org.netbeans.lib.cvsclient.file.DirectoryObject;
 import org.netbeans.lib.cvsclient.util.BugLog;
 
-import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 
 /**
  * @author Thomas Singer
@@ -26,7 +26,7 @@ final class LocalFiles {
 
   // Fields =================================================================
 
-  private final Collection<String> fileNames = new ArrayList<>();
+  private final Collection<String> fileNames = new LinkedHashSet<>();
 
   // Setup ==================================================================
 
