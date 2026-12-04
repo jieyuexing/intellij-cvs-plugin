@@ -193,17 +193,25 @@ def write_sources(base, sources):
     return paths
 
 
+def javac(out, sources, *options):
+    result = subprocess.run([java_tool("javac"), "--release", "17", "-encoding", "UTF-8", "-nowarn", *options, "-d", str(out), *sources],
+                            capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(f"javac 失败：\n{result.stdout}{result.stderr}")
+
+
 def compile_q1(out):
     sources = write_sources(out / "src", Q1_STUBS)
     sources.append(str(ROOT / "cvs-core/src/com/intellij/cvsSupport2/javacvsImpl/io/ReadWriteStatistics.java"))
-    subprocess.run([java_tool("javac"), "--release", "17", "-encoding", "UTF-8", "-d", str(out), *sources], check=True)
+    javac(out, sources)
+
+
+SOURCEPATH = ("-cp", classpath(), "-implicit:class",
+              "-sourcepath", os.pathsep.join([str(ROOT / "javacvs-src"), str(ROOT / "smartcvs-src")]))
 
 
 def compile_scan(out):
-    sources = write_sources(out / "src", {"ScanHarness.java": SCAN_HARNESS})
-    subprocess.run([java_tool("javac"), "--release", "17", "-encoding", "UTF-8", "-nowarn", "-cp", classpath(),
-                    "-sourcepath", os.pathsep.join([str(ROOT / "javacvs-src"), str(ROOT / "smartcvs-src")]),
-                    "-implicit:class", "-d", str(out), *sources], check=True, stderr=subprocess.DEVNULL)
+    javac(out, write_sources(out / "src", {"ScanHarness.java": SCAN_HARNESS}), *SOURCEPATH)
 
 
 def instrumented_entries_handler():
@@ -220,9 +228,7 @@ def compile_prune(out):
     stubs["org/netbeans/lib/cvsclient/admin/EntriesHandler.java"] = instrumented_entries_handler()
     sources = write_sources(out / "src", stubs)
     sources.append(str(ROOT / "cvs-plugin/src/com/intellij/cvsSupport2/cvshandlers/IOFilesBasedDirectoryPruner.java"))
-    subprocess.run([java_tool("javac"), "--release", "17", "-encoding", "UTF-8", "-nowarn", "-cp", classpath(),
-                    "-sourcepath", os.pathsep.join([str(ROOT / "javacvs-src"), str(ROOT / "smartcvs-src")]),
-                    "-implicit:class", "-d", str(out), *sources], check=True, stderr=subprocess.DEVNULL)
+    javac(out, sources, *SOURCEPATH)
 
 
 def run_java(out, main, *args, timeout=600):
