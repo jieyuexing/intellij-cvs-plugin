@@ -319,21 +319,6 @@ def build_prune_tree(root):
     put(root / "plain/readme.txt", b"not a cvs directory\n", BASE_EPOCH)
 
 
-def build_prune_bench_tree(root, groups):
-    """计时用：每组 1 个有文件目录 + 1 个空目录 + 1 条三层只剩 CVS 的空链。"""
-    lines = []
-    for g in range(groups):
-        name = f"g{g:04d}"
-        lines.append(f"D/{name}////")
-        group = root / name
-        cvs_dir(group, f"module/{name}", [entry("keep.txt"), "D/empty////", "D/chain////"])
-        put(group / "keep.txt", b"keep\n", BASE_EPOCH)
-        cvs_dir(group / "empty", f"module/{name}/empty", [])
-        cvs_dir(group / "chain", f"module/{name}/chain", ["D/a////"])
-        cvs_dir(group / "chain/a", f"module/{name}/chain/a", [])
-    cvs_dir(root, "module", lines)
-
-
 def tree_digest(root):
     rows = []
     for path in sorted(root.rglob("*"), key=lambda p: p.relative_to(root).as_posix()):

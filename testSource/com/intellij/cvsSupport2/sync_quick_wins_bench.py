@@ -29,6 +29,24 @@ def build_bench_scan_tree(root, files, dirs, flat):
     fixture.flat_directory(root / "flat", "module/flat", flat, tracked_every=20)
 
 
+def build_prune_bench_tree(root, dirs, empty_every):
+    """每组 1 个父目录 + 9 个子目录，全都带一个已入库文件；每 empty_every 个子目录换成只剩 CVS 的空目录。
+    empty_every=1 时子目录全空（大量可删）；较大时接近常见大仓：绝大多数目录有文件，少量空目录可删。"""
+    groups = max(dirs // 10, 1)
+    for g in range(groups):
+        group = root / f"g{g:04d}"
+        children = [f"c{c}" for c in range(9)]
+        fixture.cvs_dir(group, f"module/{group.name}", [fixture.entry("keep.txt")] + [f"D/{c}////" for c in children])
+        fixture.put(group / "keep.txt", b"keep\n", fixture.BASE_EPOCH)
+        for c, child in enumerate(children):
+            empty = (g * 9 + c) % empty_every == 0
+            fixture.cvs_dir(group / child, f"module/{group.name}/{child}", [] if empty else [fixture.entry("keep.txt")])
+            if not empty:
+                fixture.put(group / child / "keep.txt", b"keep\n", fixture.BASE_EPOCH)
+    fixture.cvs_dir(root, "module", [f"D/g{g:04d}////" for g in range(groups)])
+    return groups * 10 + 1
+
+
 def median_line(label, rows, extra):
     times = [float(r["ms"]) for r in rows]
     detail = " ".join(f"{key}={rows[-1][key]}" for key in extra)
@@ -64,13 +82,14 @@ def main():
         rows = fixture.run_java(scan, "ScanHarness", work, 0, args.runs + 1, "/flat")[1:]
         median_line(f"Q3 只扫平铺目录（{args.flat} 文件）", rows, ["rootScans", "dirReads", "localFiles"])
 
-        rows = []
-        for i in range(args.runs):
-            tree = base / f"prune-{i}"
-            fixture.build_prune_bench_tree(tree, args.dirs // 4)
-            rows.extend(fixture.run_java(prune, "PruneHarness", tree))
-            shutil.rmtree(tree)
-        median_line(f"Q4 IOFilesBasedDirectoryPruner.execute（{args.dirs // 4 * 4 + 1} 个 CVS 目录）", rows, ["prunerReads", "removeReads", "removes"])
+        for label, empty_every in (("常见大仓：每 50 个子目录 1 个空", 50), ("子目录全空", 1)):
+            rows = []
+            for i in range(args.runs):
+                tree = base / f"prune-{i}"
+                total = build_prune_bench_tree(tree, args.dirs, empty_every)
+                rows.extend(fixture.run_java(prune, "PruneHarness", tree))
+                shutil.rmtree(tree)
+            median_line(f"Q4 IOFilesBasedDirectoryPruner.execute（{total} 个 CVS 目录，{label}）", rows, ["prunerReads", "removeReads", "removes"])
 
 
 if __name__ == "__main__":
