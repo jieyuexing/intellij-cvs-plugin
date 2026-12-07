@@ -123,6 +123,13 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.12</b> — Reduce overhead during large-repository updates and empty-directory pruning:</p>
+            <ul>
+              <li>Reuse the initial upload-estimation scan during plain updates when the upload stays below the batching threshold, avoiding a second full-tree traversal.</li>
+              <li>Store directory file names in <code>LocalFiles</code> with a <code>LinkedHashSet</code> instead of an <code>ArrayList</code> to eliminate quadratic scans in large flat directories while keeping order intact.</li>
+              <li>Skip reading <code>CVS/Entries</code> in <code>IOFilesBasedDirectoryPruner</code> when a directory already has non-prunable subdirectories.</li>
+              <li>Skip redundant progress text updates in <code>ReadWriteStatistics</code> when the direction and displayed KB counts have not changed.</li>
+            </ul>
             <p><b>262.0.11</b></p>
             <ul>
               <li>Support IntelliJ IDEA 2026.3 (install range extended to 263.*).</li>

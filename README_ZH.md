@@ -100,10 +100,13 @@ IDEA 2023.2.8 自带 JBR 17.0.12。展开很大的 Changes 树可能触发 [JBR-
 - 执行了什么操作（更新、提交等），对象是整个项目、若干目录还是单个文件；
 - 完整的异常堆栈，或 `idea.log` 的相关片段（**Help → Show Log in Finder/Explorer**）。
 
+如果 OpenCVS 在你的项目里用得顺手，欢迎在 [GitHub 仓库](https://github.com/jieyuexing/intellij-cvs-plugin) 点个 Star，或在 [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/34911-opencvs) 留个评分，方便其他团队找到它。
+
 ## 版本记录
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| `262.0.12` | 2026-12-07 | 降低大仓更新与空目录修剪开销：普通更新未触发分批时复用首遍估算扫描、不再全树扫第二遍；`LocalFiles` 名单改用 `LinkedHashSet`，消除大平铺目录扫描的平方级耗时；空目录修剪在子目录已不能删除时跳过读取本目录 `CVS/Entries`；传输进度文案未变化时跳过重复刷新。 |
 | `262.0.11` | 2026-12-03 | 支持 IntelliJ IDEA 2026.3（安装范围 `232`–`263.*`）。修复冲突文件无法合并：点 Resolve 现在能打开合并对话框。插件描述与更新说明只用英文；内置 CVS 客户端库的提示跟随 IDE 界面语言。 |
 | `262.0.10` | 2026-12-03 | 修复 IDEA 2026.2 上更新时抛出 `IllegalArgumentException`（“Fraction is expected to be `null` or a value in [0.0; 1.0]”）：同一文件被扫描两次时在更新进度里被算了两次，进度超过 1.0。现在重复文件只算一次，上报的进度限制在 [0, 1] 内（[#2](https://github.com/jieyuexing/intellij-cvs-plugin/issues/2)）。 |
 | `262.0.9` | 2026-11-24 | 修复 IDEA 2026.2 上服务器删除或覆盖本地只读文件时更新中途中断：只读属性改回直接设置在文件上，不再在写动作之外经 VFS 修改（[#1](https://github.com/jieyuexing/intellij-cvs-plugin/issues/1)）。 |
