@@ -16,47 +16,66 @@
 package com.intellij.cvsSupport2.javacvsImpl.io;
 
 import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.util.text.LineReader;
 import org.jetbrains.annotations.NonNls;
 import org.netbeans.lib.cvsclient.file.ISendTextFilePreprocessor;
 import org.netbeans.lib.cvsclient.file.IWriterFactory;
 
 import java.io.*;
-import java.util.Collection;
-import java.util.Iterator;
 
 /**
  * author: lesya
  */
 public class SendTextFilePreprocessor implements ISendTextFilePreprocessor {
   @NonNls private static final String TEMP_FILE_PREFIX = "send";
+  private static final int BUFFER_SIZE = 64 * 1024;
 
   @Override
   public File getPreprocessedTextFile(File originalTextFile, IWriterFactory writerFactory) throws IOException {
     final File preprocessedTextFile = FileUtil.createTempFile(TEMP_FILE_PREFIX, null);
-    final BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(originalTextFile));
-    Collection lines;
-    try {
-      lines = new LineReader(inputStream).readLines();
+    try (InputStream input = new FileInputStream(originalTextFile);
+         OutputStream output = new BufferedOutputStream(new FileOutputStream(preprocessedTextFile), BUFFER_SIZE)) {
+      copyWithLf(input, output);
     }
-    finally {
-      inputStream.close();
-    }
-
-    FileOutputStream output = new FileOutputStream(preprocessedTextFile);
-
-    try {
-      for (Iterator each = lines.iterator(); each.hasNext();) {
-        output.write((byte[]) each.next());
-        if (each.hasNext()){
-          output.write('\n');
-        }
-      }
-    } finally {
-      output.close();
+    catch (IOException | RuntimeException e) {
+      cleanup(preprocessedTextFile);
+      throw e;
     }
 
     return preprocessedTextFile;
+  }
+
+  private static void copyWithLf(InputStream input, OutputStream output) throws IOException {
+    byte[] source = new byte[BUFFER_SIZE];
+    byte[] converted = new byte[BUFFER_SIZE + 2];
+    int pendingCr = 0;
+    int length;
+    while ((length = input.read(source)) != -1) {
+      int size = 0;
+      for (int i = 0; i < length; i++) {
+        byte value = source[i];
+        if (value == '\r') {
+          if (pendingCr == 2) {
+            converted[size++] = '\n';
+          }
+          else {
+            pendingCr++;
+          }
+        }
+        else if (value == '\n') {
+          converted[size++] = '\n';
+          pendingCr = 0;
+        }
+        else {
+          while (pendingCr > 0) {
+            converted[size++] = '\n';
+            pendingCr--;
+          }
+          converted[size++] = value;
+        }
+      }
+      output.write(converted, 0, size);
+    }
+    // 原 LineReader 将 CRLF 和 CRCRLF 视为单个换行，并忽略 EOF 前待定的 CR。
   }
 
   @Override
