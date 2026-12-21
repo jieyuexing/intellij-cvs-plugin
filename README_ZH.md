@@ -172,10 +172,12 @@ Gradle 的 `test` 任务已关闭。测试是 `testSource/com/intellij/cvsSuppor
 | `cvs-core/` | CVS 客户端核心与界面支持 |
 | `javacvs-src/` | JavaCVS 库源码 |
 | `smartcvs-src/` | 源自 SmartCVS 的代码 |
-| `trilead-ssh2-build213/`、`lib/` | SSH 库源码与预编译 jar |
+| `lib/trilead-ssh2-build213.jar`、`trilead-ssh2-build213/` | SSH 库 JAR、许可证和上游 README |
 | `testSource/` | 测试 |
 | `scripts/` | 检查、发版与签名工具 |
 | `docs/` | 平台说明、发版合同、路线图 |
+
+构建使用 `lib/trilead-ssh2-build213.jar`，其中包含 JetBrains 的 `SelfConnectionProxyData` 补丁。Trilead 源码、示例、javadoc、FAQ 和 HISTORY 已移除，可用 `git restore --source=0f6dbd3 -- trilead-ssh2-build213` 从删除前的提交恢复。
 
 ## 许可证
 

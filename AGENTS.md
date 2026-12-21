@@ -80,7 +80,7 @@
 | `cvs-core/` | 核心 UI / 配置 / 连接支撑 + **主文案 Bundle** |
 | `javacvs-src/` | JavaCVS 库源码 + 其 Bundle |
 | `smartcvs-src/` | SmartCVS 相关源码 + 其 Bundle |
-| `trilead-ssh2-build213/`、`lib/` | SSH 依赖 |
+| `lib/trilead-ssh2-build213.jar`、`trilead-ssh2-build213/` | 构建使用含 JetBrains `SelfConnectionProxyData` 补丁的 JAR，目录保留许可证和上游 README。源码、示例、javadoc、FAQ 和 HISTORY 已移除，可用 `git restore --source=0f6dbd3 -- trilead-ssh2-build213` 恢复。 |
 | `testSource/` | 测试 |
 | `README.md` | 人类可读（英文）：功能、安装、兼容（Active 表）、常见问题、版本记录、背景与维护策略、状态 |
 | `README_ZH.md` | 人类可读（中文），与 README 同步维护 |

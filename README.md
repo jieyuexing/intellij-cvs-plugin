@@ -172,10 +172,12 @@ Releases go through `scripts/release.py prepare|publish`; signing, the GitHub up
 | `cvs-core/` | Core CVS client and UI support |
 | `javacvs-src/` | JavaCVS library sources |
 | `smartcvs-src/` | SmartCVS-derived sources |
-| `trilead-ssh2-build213/`, `lib/` | SSH library sources and prebuilt jars |
+| `lib/trilead-ssh2-build213.jar`, `trilead-ssh2-build213/` | SSH library JAR, license and original README |
 | `testSource/` | Tests |
 | `scripts/` | Checks, release and signing tools |
 | `docs/` | Platform notes, release contract, roadmap |
+
+The build uses `lib/trilead-ssh2-build213.jar`, which includes JetBrains’ `SelfConnectionProxyData` patch. The Trilead source, examples, javadoc, FAQ and HISTORY have been removed. Restore them from the last commit that contains them with `git restore --source=0f6dbd3 -- trilead-ssh2-build213`.
 
 ## License
 
