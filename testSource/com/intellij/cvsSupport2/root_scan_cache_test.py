@@ -99,7 +99,11 @@ public class RootScanFixture implements FindAllRootsHelper.ScanProgress {
     cvsDir(tracked, "module/中", "");
     cvsDir(nested, "module/nested", "");
     cvsDir(standalone, "separate", "");
-    Files.createSymbolicLink(root.resolve("link"), standalone);
+    try { Files.createSymbolicLink(root.resolve("link"), standalone); }
+    catch (UnsupportedOperationException | IOException e) {
+      // Windows 无建链权限时跳过链接样本；扫描本就不跟随链接，目录计数不变。
+      if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) throw e;
+    }
     Files.writeString(log, "R " + entry("中") + "A " + entry("中") + "R " + entry("nested"));
     var first = FindAllRootsHelper.findVersionedPathsUnder(List.of(standalone, root), new RootScanFixture());
     check(first.getRoots().equals(List.of(root, nested, standalone)), "根集合、排序、日志加入及删除");
