@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * author: lesya
  */
 public class UpdatedFilesManager implements IMessageListener {
-  @NonNls private final static Pattern MERGE_PATTERN = Pattern.compile("(cvs server: revision )(.*)( from repository is now in )(.*)");
+  @NonNls private final static Pattern MERGE_PATTERN = Pattern.compile("(cvs (?:server|update): revision )(.*)( from repository is now in )(.*)");
   @NonNls private final static Pattern MERGING_DIFFERENCES_PATTERN = Pattern.compile("(Merging differences between )(.*)( and )(.*)( into )(.*)");
 
   @NonNls private final static String MERGED_FILE_MESSAGE_PREFIX = "RCS file: ";

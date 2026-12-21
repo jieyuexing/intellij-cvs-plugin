@@ -139,7 +139,7 @@ public final class UpdateMessageParser extends AbstractMessageParser implements 
 
     index = line.indexOf(LOCALLY_MODIFIED_FILE_HAS_BEEN_REMOVED);
     if (index >= 0) {
-      String warningPrefix = "cvs server: file ";
+      String warningPrefix = line.startsWith("cvs update: ") ? "cvs update: file " : "cvs server: file ";
       if (!line.startsWith(warningPrefix)) return;
       final String fileName = line.substring(warningPrefix.length(), index).trim();
       final FileObject fileObject = cvsFileSystem.unixFileNameToFileObject(fileName);
