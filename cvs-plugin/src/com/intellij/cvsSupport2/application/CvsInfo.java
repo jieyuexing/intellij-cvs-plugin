@@ -77,6 +77,7 @@ public class CvsInfo {
       loadCvsRoot();
       loadEntries();
       loadRepository();
+      // 完整加载总是重读 Tag：单独取 Tag 时不监听管理文件，这里借重读纠正可能过期的值。
       loadStickyTag();
 
       if (myRepository != null && myConnectionSettings != null && myConnectionSettings.REPOSITORY != null) {
@@ -88,10 +89,6 @@ public class CvsInfo {
     finally {
       myIsLoaded = true;
     }
-  }
-
-  private void loadStickyTag() {
-    myStickyTag = CvsUtil.loadStickyTagFrom(getParentFile());
   }
 
   private void loadRepository() {
@@ -214,10 +211,14 @@ public class CvsInfo {
   }
 
   private void checkStickyTagIsLoaded() {
-    if (!myStickyTagIsLoaded){
+    if (!myStickyTagIsLoaded) {
       loadStickyTag();
-      myStickyTagIsLoaded = true;
     }
+  }
+
+  private void loadStickyTag() {
+    myStickyTag = CvsUtil.loadStickyTagFrom(getParentFile());
+    myStickyTagIsLoaded = true;
   }
 
   public synchronized void cacheAll() {
