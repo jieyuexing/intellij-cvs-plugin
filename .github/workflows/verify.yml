@@ -1,0 +1,56 @@
+# 发版前兼容检查：只手动触发，检查触发分支的头提交（run 的 head_sha）。
+# release.py prepare 要求 origin/main 有一次成功的本检查，见 docs/release.md。
+name: Plugin Verifier
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify (IU ${{ matrix.ide }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # 与 build.gradle.kts 默认目标一致；253/261 曾单独报出 262 不报的内部 API。
+        ide: ["2023.2.8", "2024.3.6", "2025.3.6.1", "2026.1.5", "2026.3"]
+    steps:
+      - name: Fetch Sources
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      # 只读：复用 Build 工作流在 main 上存的依赖缓存，被检 IDE 包不写回仓库缓存。
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Verify plugin
+        run: ./gradlew verifyPlugin -PverifierIde=${{ matrix.ide }} --no-daemon --console=plain
+
+      - name: Disk usage
+        if: always()
+        run: |
+          df -h /
+          du -sh "${GRADLE_USER_HOME:-$HOME/.gradle}" 2>/dev/null || true
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-verifier-${{ matrix.ide }}
+          path: build/reports/pluginVerifier
+          if-no-files-found: ignore

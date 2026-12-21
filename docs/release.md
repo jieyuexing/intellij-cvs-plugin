@@ -1,6 +1,6 @@
 # 自定义插件仓库发版合同
 
-入口：`python3 scripts/release.py prepare|publish --receipt <仓外任务目录/prepare.json>`。仅依赖 Python 3.9+ 标准库；构建仍使用本仓 Gradle、IDEA 2026.2 与 JBR 25，见 [平台合同](platform-2026.2-notes.md)。只有维护者或获得用户明确 push / 发版授权的协调者可以运行 `publish`；准备、fixture 或构建通过不授予发布权限。脚本不安装插件、不修改 IDEA 设置；Marketplace 更新使用单独的显式发布入口。
+入口：`python3 scripts/release.py prepare|publish --receipt <仓外任务目录/prepare.json>`；发版前先在 GitHub 跑兼容检查（见下节）。仅依赖 Python 3.9+ 标准库；构建仍使用本仓 Gradle、IDEA 2026.2 与 JBR 25，见 [平台合同](platform-2026.2-notes.md)。只有维护者或获得用户明确 push / 发版授权的协调者可以运行 `publish`；准备、fixture 或构建通过不授予发布权限。脚本不安装插件、不修改 IDEA 设置；Marketplace 更新使用单独的显式发布入口。
 
 ## 身份与版本
 
@@ -10,6 +10,29 @@
 - 版本/tag 只接受无前导零的点分数字稳定版，例如 `262.0.1`。逐段数字比较、缺段补零，与 IntelliJ `VersionComparatorUtil` 的该子集一致；`262.0.0` 与 `262.0` 等价。非数字 tag 不静默忽略，而是停止要求维护者核对。
 - ZIP 内唯一的 `META-INF/plugin.xml`（在 `lib/*.jar` 内）的 ID、名称、版本和 since/until 必须匹配本仓身份及 properties。
 - 更新索引固定为 `https://raw.githubusercontent.com/jieyuexing/intellij-cvs-plugin/main/updatePlugins.xml`；下载固定为 `https://github.com/jieyuexing/intellij-cvs-plugin/releases/download/<version>/intellij-cvs-plugin-<version>.zip`。
+
+## 发版前兼容检查
+
+源码改动都推到 main 后、写版本提交前，手动触发 `.github/workflows/verify.yml`：
+
+```bash
+gh workflow run verify.yml --repo jieyuexing/intellij-cvs-plugin --ref main
+# 稍等几秒，确认列出的 run 是刚触发的那次（headSha 为 main 头提交），再按 id 跟进
+gh run list --repo jieyuexing/intellij-cvs-plugin --workflow verify.yml --limit 1 --json databaseId,headSha,status
+gh run watch --repo jieyuexing/intellij-cvs-plugin <databaseId>
+```
+
+- 工作流不收提交参数，只查触发分支的头提交，这个提交就是 run 的 `head_sha`，`prepare` 按它查找，不会对错提交。
+- 5 个并行任务各查一个 IU 版本（2023.2.8、2024.3.6、2025.3.6.1、2026.1.5、2026.3），与 `build.gradle.kts` 默认目标一致。只测两头不够：262.0.4 的 `isVersionedDirectory` 只在 253/261 被标为内部 API。
+- 兼容性问题、内部 API 用法、插件无效任一出现即失败（`pluginVerification.failureLevel`）；报告作为 artifact 上传。
+- Gradle 缓存只读：能复用 Build 工作流在 main 上存的依赖，被检 IDE 包不写回仓库缓存（仓库缓存已近 10 GB 上限）。
+- 失败或下载超时时还没有任何发布副作用：超时重跑工作流，真有问题就修代码、推送后重新触发。
+
+`prepare` 用 `gh api` 查 origin/main 头提交有没有成功的检查，没有就停在构建前。版本提交相对它只许改 `gradle.properties` 的 `pluginVersion`、`build.gradle.kts` 的 `changeNotes` 以及 `README.md`、`README_ZH.md`，其他改动必须先推送并重新检查。回执的 `verifier` 字段记录检查的提交与 run 地址。
+
+紧急时可加 `--skip-verifier` 跳过这项确认：终端会醒目警告，回执记为 `{"skipped": true}`。Marketplace 审核仍会再查一遍，但 GitHub 渠道用户会先收到这一版。
+
+本机也可跑同样的检查：`./gradlew verifyPlugin -PlocalPlatformPath=<IDE> [-PverifierIde=<版本>]`。在本机需经 `JAVA_TOOL_OPTIONS` 传代理参数（见 262.0.16 记录），5 个 IDE 包下载并解压后约占 21 GB。
 
 ## 准备与提交
 
@@ -25,7 +48,7 @@ python3 -B scripts/test_release.py
 python3 -B scripts/release.py prepare --receipt "$TMPDIR/prepare.json"
 ```
 
-`prepare` 顺序运行 `check_i18n_keys.py`、`check_rust_roadmap.py`、`./gradlew compileJava`、`./gradlew buildPlugin`。构建失败即停止；不改构建配置绕过缺失环境。之后核对 ZIP、再次确认本地与远端状态未变，生成根目录 XML，并在指定任务目录写入提交、远端基线、属性和 ZIP/XML 的 SHA-256 回执。回执文件不得覆盖；失败后保留现场，用新名称重新准备。
+`prepare` 先确认兼容检查（见上节），再顺序运行 `check_i18n_keys.py`、`check_rust_roadmap.py`、`./gradlew compileJava`、`./gradlew buildPlugin`。构建失败即停止；不改构建配置绕过缺失环境。之后核对 ZIP、再次确认本地与远端状态未变，生成根目录 XML，并在指定任务目录写入提交、远端基线、属性和 ZIP/XML 的 SHA-256 回执。回执文件不得覆盖；失败后保留现场，用新名称重新准备。
 
 准备成功后，只把 `updatePlugins.xml` 作为版本提交的一个直属普通提交（无合并提交）：
 

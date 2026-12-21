@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 
 // Maintainer: jieyuexing
 // Fork of: https://github.com/JetBrains/intellij-obsolete-plugins/tree/master/cvs
@@ -98,22 +99,30 @@ intellijPlatform {
 
     // 两代维护目标加中间版本；跨产品调查通过显式开关运行。
     pluginVerification {
+        // Marketplace 曾因内部 API 退回，故与兼容性问题同样判失败。
+        failureLevel = listOf(
+            VerifyPluginTask.FailureLevel.COMPATIBILITY_PROBLEMS,
+            VerifyPluginTask.FailureLevel.INTERNAL_API_USAGES,
+            VerifyPluginTask.FailureLevel.INVALID_PLUGIN,
+        )
         ides {
-            val verifyLocalIde = providers.gradleProperty("verifyLocalIde").orNull
-            if (verifyLocalIde != null) {
-                local(file(verifyLocalIde))
+            val verifierIde = providers.gradleProperty("verifierIde").orNull
+            if (verifierIde != null) {
+                // CI 发版前检查：每个并行任务只查一个版本，如 -PverifierIde=2023.2.8。
+                create("IU", verifierIde)
             } else {
-                create("IU", "2026.3")
-            }
-            create("IU", "2023.2.8")
-            create("IU", "2024.3.6")
-            // 可传已校验发行包路径离线验证；默认仍下载同一精确版本。
-            val ide253 = providers.gradleProperty("verifier253Path").orNull
-            if (ide253 != null) local(file(ide253)) else create("IU", "2025.3.6.1")
-            val ide261 = providers.gradleProperty("verifier261Path").orNull
-            if (ide261 != null) local(file(ide261)) else create("IU", "2026.1.5")
-            if (providers.gradleProperty("verifyCrossProduct").orNull == "true") {
-                create("WS", "2026.2")
+                val verifyLocalIde = providers.gradleProperty("verifyLocalIde").orNull
+                if (verifyLocalIde != null) local(file(verifyLocalIde)) else create("IU", "2026.3")
+                create("IU", "2023.2.8")
+                create("IU", "2024.3.6")
+                // 可传已校验发行包路径离线验证；默认仍下载同一精确版本。
+                val ide253 = providers.gradleProperty("verifier253Path").orNull
+                if (ide253 != null) local(file(ide253)) else create("IU", "2025.3.6.1")
+                val ide261 = providers.gradleProperty("verifier261Path").orNull
+                if (ide261 != null) local(file(ide261)) else create("IU", "2026.1.5")
+                if (providers.gradleProperty("verifyCrossProduct").orNull == "true") {
+                    create("WS", "2026.2")
+                }
             }
         }
     }

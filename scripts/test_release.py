@@ -122,6 +122,7 @@ class SyncTests(ReleaseFixture):
             with patch.object(release, "remote_refs", return_value=(remote, {"262.0"})), \
                     patch.object(release, "receipt_path", lambda path: path), \
                     patch.object(release, "command", command), \
+                    patch.object(release, "verifier_check", return_value={"skipped": True}), \
                     patch.object(release, "signing_environment", return_value={}), \
                     patch.object(release.urllib.request, "urlopen", side_effect=AssertionError("禁止网络")):
                 if relation in ("equal", "ahead"):
@@ -142,6 +143,79 @@ class SyncTests(ReleaseFixture):
 
     def test_diverged_rejected(self):
         self.check_graph("diverged")
+
+
+class VerifierGateTests(ReleaseFixture):
+    """兼容检查确认：版本提交白名单用真实本地提交，GitHub 查询用离线桩。"""
+
+    BUILD = 'plugins {}\nchangeNotes = """\n<p>old</p>\n"""\nides {}\n'
+
+    def commits(self, repo, files):
+        release.git("init", "-b", "main")
+        release.git("config", "user.name", "离线夹具")
+        release.git("config", "user.email", "fixture@example.invalid")
+        release.git("config", "commit.gpgsign", "false")
+        for name, text in (("build.gradle.kts", self.BUILD), ("README.md", "r\n"), ("Foo.java", "class Foo {}\n"),
+                           ("gradle.properties", self.properties_path.read_text(encoding="utf-8"))):
+            (repo / name).write_text(text, encoding="utf-8")
+        release.git("add", "-A")
+        release.git("commit", "-m", "基线")
+        base = release.git("rev-parse", "HEAD")
+        for name, text in files.items():
+            (repo / name).write_text(text, encoding="utf-8")
+        release.git("commit", "-am", "版本")
+        return base, release.git("rev-parse", "HEAD")
+
+    def check(self, files, runs=()):
+        repo = Path(tempfile.mkdtemp(dir=self.root))
+        with patch.object(release, "ROOT", repo):
+            base, head = self.commits(repo, files)
+            response = json.dumps({"workflow_runs": [dict(run, head_sha=run.get("head_sha", base)) for run in runs]})
+            queries = []
+            original_command = release.command
+
+            def command(*args, **kwargs):
+                if args[0] == "gh":
+                    queries.append(args)
+                    return response
+                return original_command(*args, **kwargs)
+
+            with patch.object(release, "command", command), contextlib.redirect_stdout(io.StringIO()):
+                result = release.verifier_check(base, head, skip=False)
+            self.assertIn(f"head_sha={base}", queries[0][2])
+            return result
+
+    def version_bump(self):
+        return {"gradle.properties": self.properties_path.read_text().replace("262.0.1", "262.0.2"),
+                "build.gradle.kts": self.BUILD.replace("old", "new"), "README.md": "r\nnew row\n"}
+
+    def test_version_bump_with_success_run_passes(self):
+        result = self.check(self.version_bump(), [{"conclusion": "success", "html_url": "https://run/1"}])
+        self.assertEqual("https://run/1", result["run"])
+
+    def test_missing_or_other_commit_run_rejected(self):
+        for runs in ((), ({"conclusion": "success", "html_url": "u", "head_sha": "f" * 40},),
+                     ({"conclusion": "failure", "html_url": "u"},)):
+            with self.subTest(runs=runs), self.assertRaisesRegex(release.ReleaseError, "没有成功的兼容检查"):
+                self.check(self.version_bump(), runs)
+
+    def test_source_change_after_check_rejected(self):
+        files = dict(self.version_bump(), **{"Foo.java": "class Foo { int x; }\n"})
+        with self.assertRaisesRegex(release.ReleaseError, "Foo.java"):
+            self.check(files, [{"conclusion": "success", "html_url": "u"}])
+
+    def test_build_script_change_outside_notes_rejected(self):
+        files = dict(self.version_bump(), **{"build.gradle.kts": self.BUILD.replace("ides {}", "ides { x }")})
+        with self.assertRaisesRegex(release.ReleaseError, "build.gradle.kts"):
+            self.check(files, [{"conclusion": "success", "html_url": "u"}])
+
+    def test_skip_warns_without_query(self):
+        with patch.object(release, "command") as command, patch.object(release, "git") as git, \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual({"skipped": True}, release.verifier_check("a" * 40, "b" * 40, skip=True))
+        command.assert_not_called()
+        git.assert_not_called()
+        self.assertIn("--skip-verifier", error.getvalue())
 
 
 class PublishOrderTests(ReleaseFixture):
@@ -283,6 +357,7 @@ class SigningTests(ReleaseFixture):
                 patch.object(release, "clean_main", return_value="a" * 40), \
                 patch.object(release, "remote_refs", return_value=("a" * 40, {"262.0"})), \
                 patch.object(release, "require_fast_forward"), patch.object(release, "git", return_value=""), \
+                patch.object(release, "verifier_check", return_value={"skipped": True}), \
                 patch.object(release, "command") as command, \
                 patch.object(release.subprocess, "run", return_value=subprocess.CompletedProcess([], 44, "", "")):
             with self.assertRaisesRegex(release.ReleaseError, "钥匙串条目缺失"):

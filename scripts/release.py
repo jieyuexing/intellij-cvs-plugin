@@ -26,6 +26,8 @@ PLUGIN_ID = "io.github.jieyuexing.cvs"
 PLUGIN_NAME = "OpenCVS"
 RAW_URL = f"https://raw.githubusercontent.com/{REPOSITORY}/main/updatePlugins.xml"
 INDEX = "updatePlugins.xml"
+VERIFY_WORKFLOW = "verify.yml"
+VERSION_FILES = ("README.md", "README_ZH.md", "build.gradle.kts", "gradle.properties")
 
 
 class ReleaseError(Exception):
@@ -151,6 +153,34 @@ def require_fast_forward(remote: str, target: str) -> None:
             "本地提交落后于远端 main 或已分叉；只允许相等或可快进的领先提交")
 
 
+def version_bump_only(base: str, head: str) -> None:
+    """兼容检查跑在 origin/main 上；其后的版本提交只许改版本号、更新说明与 README。"""
+    changed = git("diff", "--name-only", base, head).splitlines()
+    extra = sorted(set(changed) - set(VERSION_FILES))
+    require(not extra, f"兼容检查之后改了版本文件以外的内容：{', '.join(extra)}；先推送并重新检查")
+    normalize = {"gradle.properties": lambda text: re.sub(r"(?m)^pluginVersion=.*$", "", text),
+                 "build.gradle.kts": lambda text: re.sub(r'changeNotes = """.*?"""', "", text, flags=re.S)}
+    for name, strip in normalize.items():
+        if name in changed:
+            require(strip(git("show", f"{base}:{name}")) == strip(git("show", f"{head}:{name}")),
+                    f"{name} 除版本号与更新说明外还有改动；先推送并重新检查")
+
+
+def verifier_check(base: str, head: str, skip: bool) -> dict[str, object]:
+    if skip:
+        print("!" * 60 + "\n警告：已跳过发版前兼容检查（--skip-verifier），回执记为 skipped。\n"
+              "Marketplace 审核仍会检查；GitHub 渠道用户会先收到这一版。\n" + "!" * 60, file=sys.stderr)
+        return {"skipped": True}
+    version_bump_only(base, head)
+    runs = json.loads(command("gh", "api", f"repos/{REPOSITORY}/actions/workflows/{VERIFY_WORKFLOW}"
+                              f"/runs?head_sha={base}&status=success&per_page=10"))["workflow_runs"]
+    urls = [run["html_url"] for run in runs if run["head_sha"] == base and run["conclusion"] == "success"]
+    require(bool(urls), f"origin/main {base[:7]} 没有成功的兼容检查；先运行 gh workflow run {VERIFY_WORKFLOW} "
+                        f"--repo {REPOSITORY} --ref main，通过后再 prepare（紧急时加 --skip-verifier）")
+    print(f"兼容检查已通过：{urls[0]}")
+    return {"commit": base, "run": urls[0]}
+
+
 def receipt_path(path: Path) -> Path:
     path = path.expanduser().resolve()
     require(not path.is_relative_to(ROOT), "校验回执必须放在仓外调用方的任务临时目录")
@@ -230,12 +260,13 @@ def marketplace(path: Path, first_upload_completed: bool = False) -> None:
     })
 
 
-def prepare(path: Path) -> None:
+def prepare(path: Path, skip_verifier: bool = False) -> None:
     path = receipt_path(path)
     require(not path.exists(), "回执已存在；先审阅旧回执，使用新的回执文件名")
     commit = clean_main()
     remote, tags = remote_refs()
     require_fast_forward(remote, commit)
+    verifier = verifier_check(remote, commit, skip_verifier)
     properties = read_properties(ROOT / "gradle.properties")
     version = properties["pluginVersion"]
     check_version(version, tags | set(git("tag", "--list").splitlines()))
@@ -260,7 +291,7 @@ def prepare(path: Path) -> None:
     require(remote_refs() == (remote, tags), "构建期间远端发生变化；重新核对")
     receipt = {"schema": 2, "commit": commit, "remote": remote,
                "properties": properties, "zip_sha256": digest(artifact.read_bytes()),
-               "xml_sha256": digest(xml)}
+               "xml_sha256": digest(xml), "verifier": verifier}
     (ROOT / INDEX).write_bytes(xml)
     with path.open("x", encoding="utf-8") as stream:
         json.dump(receipt, stream, ensure_ascii=False, indent=2)
@@ -354,12 +385,16 @@ def main() -> int:
     parser.add_argument("action", choices=("prepare", "publish", "marketplace"))
     parser.add_argument("--receipt", type=Path, required=True, help="仓外任务目录中的校验回执 JSON")
     parser.add_argument("--first-upload-completed", action="store_true", help="仅在首次网页上传完成后使用")
+    parser.add_argument("--skip-verifier", action="store_true", help="紧急时跳过 prepare 的兼容检查确认，回执记录跳过")
     args = parser.parse_args()
     try:
         if args.action == "marketplace":
             marketplace(args.receipt, args.first_upload_completed)
         else:
-            (prepare if args.action == "prepare" else publish)(args.receipt)
+            if args.action == "prepare":
+                prepare(args.receipt, args.skip_verifier)
+            else:
+                publish(args.receipt)
         return 0
     except (ReleaseError, OSError, ValueError, KeyError, zipfile.BadZipFile, ET.ParseError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
