@@ -36,8 +36,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static com.intellij.util.containers.ContainerUtil.map;
@@ -110,6 +112,7 @@ public class FindAllRootsHelper {
     }
 
     final Set<Path> visited = new HashSet<>();
+    final Map<Path, ParentMetadata> parentMetadata = new HashMap<>();
     final List<Path> found = new ArrayList<>();
     int scannedDirectories = 0;
     int errors = 0;
@@ -123,7 +126,7 @@ public class FindAllRootsHelper {
       progress.onDirectory(directory, scannedDirectories, found.size());
       try {
         if (isCvsWorkingCopyRoot(directory) &&
-            (containers.stream().anyMatch(path -> normalize(path).equals(directory)) || !isTrackedChild(directory))) {
+            (containers.stream().anyMatch(path -> normalize(path).equals(directory)) || !isTrackedChild(directory, parentMetadata))) {
           found.add(directory);
         }
       }
@@ -182,29 +185,67 @@ public class FindAllRootsHelper {
   }
 
   static boolean isTrackedChild(Path directory) throws IOException {
+    return isTrackedChild(directory, new HashMap<>());
+  }
+
+  private static boolean isTrackedChild(Path directory, Map<Path, ParentMetadata> cache) throws IOException {
     Path parent = directory.getParent();
-    if (parent == null || !isCvsWorkingCopyRoot(parent)) return false;
-    // Entries.Log 里的增删由后条覆盖，避免 update 尚未合并日志时误判。
-    String name = new String(directory.getFileName().toString().getBytes(Charset.defaultCharset()), StandardCharsets.ISO_8859_1);
-    String entry = "D/" + name + "/";
-    boolean tracked = false;
-    for (String line : Files.readAllLines(parent.resolve("CVS/Entries"), StandardCharsets.ISO_8859_1)) {
-      if (line.startsWith(entry)) tracked = true;
+    if (parent == null) return false;
+    ParentMetadata metadata = cache.get(parent);
+    if (metadata == null) {
+      if (!isCvsWorkingCopyRoot(parent)) return false;
+      metadata = new ParentMetadata(readTrackedDirectories(parent));
+      cache.put(parent, metadata);
     }
+
+    String name = new String(directory.getFileName().toString().getBytes(Charset.defaultCharset()), StandardCharsets.ISO_8859_1);
+    if (!metadata.trackedDirectories.contains(name)) return false;
+    // 只缓存读成功的父信息。后续扫描和单独判定会重新读取。
+    if (metadata.location == null) {
+      String root = Files.readString(parent.resolve("CVS/Root"), StandardCharsets.ISO_8859_1).trim();
+      String repository = Files.readString(parent.resolve("CVS/Repository"), StandardCharsets.ISO_8859_1).trim();
+      metadata.location = new ParentLocation(root, repository.replaceAll("/+$", ""));
+    }
+    String childRoot = Files.readString(directory.resolve("CVS/Root"), StandardCharsets.ISO_8859_1).trim();
+    String childRepository = Files.readString(directory.resolve("CVS/Repository"), StandardCharsets.ISO_8859_1).trim();
+    return metadata.location.root().equals(childRoot) && childRepository.equals(metadata.location.repository() + "/" + name);
+  }
+
+  private static Set<String> readTrackedDirectories(Path parent) throws IOException {
+    Set<String> directories = new HashSet<>();
+    for (String line : Files.readAllLines(parent.resolve("CVS/Entries"), StandardCharsets.ISO_8859_1)) {
+      if (line.startsWith("D/")) {
+        int end = line.indexOf('/', 2);
+        if (end >= 0) directories.add(line.substring(2, end));
+      }
+    }
+    // Entries.Log 里的增删由后条覆盖，避免 update 尚未合并日志时误判。
     Path log = parent.resolve("CVS/Entries.Log");
     if (Files.isRegularFile(log, LinkOption.NOFOLLOW_LINKS)) {
       for (String line : Files.readAllLines(log, StandardCharsets.ISO_8859_1)) {
-        if (line.startsWith("A " + entry)) tracked = true;
-        if (line.startsWith("R " + entry)) tracked = false;
+        if (line.startsWith("A D/") || line.startsWith("R D/")) {
+          int end = line.indexOf('/', 4);
+          if (end >= 0) {
+            String name = line.substring(4, end);
+            if (line.charAt(0) == 'A') directories.add(name);
+            else directories.remove(name);
+          }
+        }
       }
     }
-    if (!tracked) return false;
-    String parentRoot = Files.readString(parent.resolve("CVS/Root"), StandardCharsets.ISO_8859_1).trim();
-    String childRoot = Files.readString(directory.resolve("CVS/Root"), StandardCharsets.ISO_8859_1).trim();
-    String parentRepository = Files.readString(parent.resolve("CVS/Repository"), StandardCharsets.ISO_8859_1).trim();
-    String childRepository = Files.readString(directory.resolve("CVS/Repository"), StandardCharsets.ISO_8859_1).trim();
-    return parentRoot.equals(childRoot) && childRepository.equals(parentRepository.replaceAll("/+$", "") + "/" + name);
+    return directories;
   }
+
+  private static final class ParentMetadata {
+    private final Set<String> trackedDirectories;
+    private ParentLocation location;
+
+    private ParentMetadata(Set<String> trackedDirectories) {
+      this.trackedDirectories = trackedDirectories;
+    }
+  }
+
+  private record ParentLocation(String root, String repository) {}
 
   private static @NotNull Path normalize(@NotNull Path path) {
     return path.toAbsolutePath().normalize();
