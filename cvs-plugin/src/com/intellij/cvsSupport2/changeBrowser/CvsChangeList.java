@@ -26,7 +26,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class CvsChangeList implements CommittedChangeList {
   private long myDate;
@@ -39,6 +41,7 @@ public class CvsChangeList implements CommittedChangeList {
   private String myRootPath;
 
   private final List<RevisionWrapper> myRevisions = new ArrayList<>();
+  private final Set<String> myFiles = new HashSet<>(4);
 
   private String myUser;
   public static final int SUITABLE_DIFF = 2 * 60 * 1000;
@@ -185,16 +188,11 @@ public class CvsChangeList implements CommittedChangeList {
   }
 
   public boolean containsFile(final String file) {
-    for(RevisionWrapper revision: myRevisions) {
-      if (revision.getFile().equals(file)) {
-        return true;
-      }
-    }
-    return false;
+    return myFiles.contains(file);
   }
 
   public void addFileRevision(RevisionWrapper revision) {
-    myRevisions.add(revision);
+    appendRevision(revision);
     final long revisionTime = revision.getTime();
     if (revisionTime < myDate) {
       myDate = revisionTime;
@@ -202,6 +200,11 @@ public class CvsChangeList implements CommittedChangeList {
     if (revisionTime > myFinishDate) {
       myFinishDate = revisionTime;
     }
+  }
+
+  private void appendRevision(RevisionWrapper revision) {
+    myRevisions.add(revision);
+    myFiles.add(revision.getFile());
   }
 
   public boolean containsFileRevision(RevisionWrapper revision) {
@@ -271,7 +274,7 @@ public class CvsChangeList implements CommittedChangeList {
     myRootPath = stream.readUTF();
     final int revisionCount = stream.readInt();
     for (int i = 0; i < revisionCount; i++) {
-      myRevisions.add(RevisionWrapper.readFromStream(stream));
+      appendRevision(RevisionWrapper.readFromStream(stream));
     }
   }
 }
