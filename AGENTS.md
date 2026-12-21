@@ -92,7 +92,7 @@
 2. **再改**：优先最小补丁；身份字段（id/vendor）与用户可见文案按 P-03。
 3. **双语同步**：改 en value 时**同提交**更新 zh（或标明 `i18n-gap` 与原因）；新增 key 必须同提交在 zh 加上同名键（缺译先填 en 原文）。
 4. **验证**：能构建则 `buildPlugin` / 安装到目标 IDE；至少冒烟文案切换（英文 UI / 中文 UI）。
-5. **提交**：说明写清动机与是否触及 i18n；提交推送按总仓根 `AGENTS.md`，发版与 Marketplace 上传须用户明确授权。
+5. **提交**：说明写清动机与是否触及 i18n；提交推送按总仓根 `AGENTS.md`，发版须用户明确授权；GitHub 发布完成后直接在 XML 提交上传 Marketplace，不再另问（用户 12-21）。
 
 ## 5. 硬停止
 
@@ -120,4 +120,4 @@
 
 - 发版 / 在线更新 → `python3 scripts/release.py prepare|publish --receipt <仓外任务目录/prepare.json>` → [docs/release.md](docs/release.md)。版本提交与更新 XML 提交分开；先确认 Release ZIP 可下载，再公开新 XML。提交与推送按总仓根 `AGENTS.md`；发版仍须用户明确授权。
 
-- 签名初始化 / 轮换 → `python3 -B scripts/setup_signing.py`（初始化须授权，已有材料拒绝覆盖）；Marketplace 后续发布 → `python3 -B scripts/release.py marketplace --first-upload-completed --receipt <仓外回执>` → [docs/release.md](docs/release.md)「262.0.2：签名与 Marketplace」。首次网页上传由用户执行；上传另行授权。
+- 签名初始化 / 轮换 → `python3 -B scripts/setup_signing.py`（初始化须授权，已有材料拒绝覆盖）；Marketplace 后续发布 → `python3 -B scripts/release.py marketplace --first-upload-completed --receipt <仓外回执>` → [docs/release.md](docs/release.md)「262.0.2：签名与 Marketplace」。首次网页上传由用户执行；之后每次 GitHub 发布完成即上传，不另问。
