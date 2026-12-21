@@ -20,6 +20,7 @@ import java.util.*;
 import com.intellij.cvsSupport2.CvsUtil;
 import com.intellij.cvsSupport2.application.CvsEntriesManager;
 import com.intellij.cvsSupport2.cvsoperations.common.*;
+import com.intellij.cvsSupport2.cvsoperations.cvsCheckOut.*;
 import com.intellij.cvsSupport2.cvsoperations.cvsErrors.ErrorProcessor;
 import com.intellij.cvsSupport2.cvsoperations.cvsMessages.CvsMessagesTranslator;
 import com.intellij.cvsSupport2.cvsoperations.javacvsSpecificImpls.AdminWriterOnCache;
@@ -30,7 +31,10 @@ import com.intellij.openapi.vfs.VirtualFile;
 import org.netbeans.lib.cvsclient.*;
 import org.netbeans.lib.cvsclient.admin.AdminReader;
 import org.netbeans.lib.cvsclient.command.*;
+import org.netbeans.lib.cvsclient.command.add.AddCommand;
+import org.netbeans.lib.cvsclient.command.checkout.CheckoutCommand;
 import org.netbeans.lib.cvsclient.command.commit.CommitCommand;
+import org.netbeans.lib.cvsclient.command.remove.RemoveCommand;
 import org.netbeans.lib.cvsclient.event.IEntryListener;
 import org.netbeans.lib.cvsclient.command.update.UpdateCommand;
 import org.netbeans.lib.cvsclient.connection.*;
@@ -47,23 +51,43 @@ public class RepositoryTest implements ProjectContentInfoProvider, ErrorProcesso
 
   public static void main(String[] args) throws Exception {
     System.setProperty("test.repo", args[1]);
+    var fixture = new RepositoryTest();
     AbstractCommand command;
+    int firstFile = 3;
     switch (args[2]) {
+      case "checkout" -> {
+        // 与 CheckoutFileOperation 和 CheckoutProjectOperation 的单文件、整模块入口一致。
+        if (!args[4].equals(".")) fixture.checkoutWriter = new CheckoutAdminWriter("\n", "UTF-8");
+        var checkout = new CheckoutCommand(fixture.checkoutWriter == null ? null : fixture.checkoutWriter::finish);
+        checkout.setRecursive(true);
+        checkout.addModule(args[3]);
+        checkout.setAlternativeCheckoutDirectory(args[4]);
+        if (args.length > 5) checkout.setUpdateByRevisionOrTag(args[5]);
+        command = checkout;
+        firstFile = args.length;
+      }
+      case "add" -> command = new AddCommand();
+      case "remove" -> {
+        var remove = new RemoveCommand();
+        remove.setDeleteBeforeRemove(true);
+        command = remove;
+      }
       case "commit" -> {
         var commit = new CommitCommand();
         commit.setMessage("local");
         command = commit;
       }
-      case "update", "preview" -> {
+      case "update", "preview", "join" -> {
         var update = new UpdateCommand();
         update.setBuildDirectories(true);
         update.getGlobalOptions().setDoNoChanges(args[2].equals("preview"));
+        if (args[2].equals("join")) update.setMergeRevision1(args[firstFile++]);
         command = update;
       }
       default -> throw new IllegalArgumentException(args[2]);
     }
-    for (int i = 3; i < args.length; i++) command.addFileObject(FileObject.createInstance("/" + args[i]));
-    new RepositoryTest().run(new File(args[0]), args[1], command);
+    for (int i = firstFile; i < args.length; i++) command.addFileObject(FileObject.createInstance("/" + args[i]));
+    fixture.run(new File(args[0]), args[1], command);
   }
 
   // 复用生产私有监听器，保留写入 CVS/Conflicts 的实际时机和修订顺序。
@@ -74,13 +98,16 @@ public class RepositoryTest implements ProjectContentInfoProvider, ErrorProcesso
     return (IEntryListener)ctor.newInstance(env, CvsEntriesManager.getInstance(), files);
   }
 
+  private CheckoutAdminWriter checkoutWriter;
+
   void run(File work, String repo, Command command) throws Exception {
     var files = new UpdatedFilesManager();
     var writer = new StoringLineSeparatorsLocalFileWriter(
       new ReceiveTextFilePreprocessor(ReceivedFileProcessor.DEFAULT), this, files, repo, this);
     var env = new ClientEnvironment(new CommandConnection(repo, () -> new UploadIntegration.Conn(repo)),
       work, work, new CvsRoot("", repo, ":local:" + repo), new LocalFileReader(new SendTextFilePreprocessor()),
-      writer, new AdminReader("UTF-8"), new AdminWriterOnCache(files, this),
+      writer, command instanceof CheckoutCommand ? new CheckoutAdminReader() : new AdminReader("UTF-8"),
+      checkoutWriter == null ? new AdminWriterOnCache(files, this) : checkoutWriter,
       new DefaultIgnoreFileFilter(), new com.intellij.cvsSupport2.javacvsImpl.FileReadOnlyHandler(), "UTF-8");
     var events = new EventManager("UTF-8");
     files.setCvsFileSystem(env.getCvsFileSystem());
@@ -262,6 +289,12 @@ class Lab:
         cvs("commit", "-m", "base", cwd=other)
         return self.checkout(module, module + "-work"), other
 
+    def command(self, work, *args):
+        result = self.run(work, *args)
+        assert "ok=true" in result
+        assert not any(line.startswith("writer=") for line in result)
+        return result
+
     def locked(self, work):
         # 禁止删除目录内的文件，CVS/ 和 sub/ 仍可写。
         mode = work.stat().st_mode
@@ -378,8 +411,51 @@ def merge_update(lab):
     assert "backup=conflict|" + base64.b64encode(b"local\n").decode() in updated
 
 
+def branches(lab):
+    base = b"top\n1\n2\n3\n4\nbottom\n"
+    work, other = lab.seed("branches", {"kept": base, "clean": base, "committed": base, "deleted": b"trunk\n"})
+    cvs("tag", "-b", "FEATURE", cwd=other)
+    cvs("update", "-r", "FEATURE", cwd=other)
+    (other / "added").write_bytes(b"feature\n")
+    for name in ("clean", "committed", "kept"):
+        edit(other / name, base.replace(b"top", b"feature"))
+    lab.command(other, "add", "added")
+    lab.command(other, "remove", "deleted")
+    lab.command(other, "commit", "added", "deleted", "kept", "clean", "committed")
+
+    fresh = lab.tmp / "copies"
+    fresh.mkdir()
+    lab.command(fresh, "checkout", "branches", "trunk")
+    lab.command(fresh, "checkout", "branches", "feature", "FEATURE")
+    trunk, branch = fresh / "trunk", fresh / "feature"
+    assert (trunk / "kept").read_bytes() == base
+    assert (trunk / "deleted").read_bytes() == b"trunk\n"
+    assert not (trunk / "added").exists()
+    assert (branch / "kept").read_bytes() == base.replace(b"top", b"feature")
+    assert not (branch / "deleted").exists()
+    assert (branch / "added").read_bytes() == b"feature\n"
+    edit(branch / "added", b"discard\n")
+    edit(branch / "kept", b"local\n")
+    lab.command(branch, "checkout", "branches/added", ".", "FEATURE")
+    assert (branch / "added").read_bytes() == b"feature\n"
+    assert entry(branch, "added")[5] == "TFEATURE"
+    assert (branch / "kept").read_bytes() == b"local\n"
+
+    edit(work / "committed", base.replace(b"bottom", b"local"))
+    lab.command(work, "commit", "committed")
+    edit(work / "kept", base.replace(b"bottom", b"local"))
+    result = lab.command(work, "join", "FEATURE", "kept", "clean", "committed")
+    assert "groups={MERGED=[clean, committed, kept]}" in result
+    assert "revisions=kept[1.1, 1.1, 1.1.2.1]" in result
+    assert (work / "clean").read_bytes() == base.replace(b"top", b"feature")
+    assert (work / "committed").read_bytes() == base.replace(b"top", b"feature").replace(b"bottom", b"local")
+    assert (work / "kept").read_bytes() == base.replace(b"top", b"feature").replace(b"bottom", b"local")
+    assert (work / ".#kept.1.1").read_bytes() == base.replace(b"bottom", b"local")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="cvs-repository-") as directory:
         lab = Lab(Path(directory))
+        branches(lab)
         merge_update(lab)
         locked_update(lab)
