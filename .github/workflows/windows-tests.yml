@@ -44,7 +44,7 @@ jobs:
           while IFS= read -r t; do
             name=$(basename "$t" .py)
             case "$name" in
-              upload_integration_test) echo "skip $name: needs a cvs binary"; continue ;;
+              upload_integration_test|repository_integration_test) echo "skip $name: needs a cvs binary"; continue ;;
               charset_equivalence_test|slru_equivalence_test) args=("$ide") ;;
               *) args=() ;;
             esac
