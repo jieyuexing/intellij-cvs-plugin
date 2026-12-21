@@ -106,6 +106,7 @@ IDEA 2023.2.8 自带 JBR 17.0.12。展开很大的 Changes 树可能触发 [JBR-
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| `262.0.14` | 2026-12-21 | 修复加载仓库历史时 IDE 卡死：查历史改为静默执行，不再把完整的 `cvs rlog` 输出刷进 CVS 控制台；控制台输出改为成批写入，不再每行更新一次编辑器。由 [@avegaweiss](https://github.com/avegaweiss) 贡献（[#5](https://github.com/jieyuexing/intellij-cvs-plugin/issues/5)）。 |
 | `262.0.13` | 2026-12-20 | 为 CVS 菜单动作声明更新线程：修复 IntelliJ IDEA 2026.3 上的 “VCS_VIRTUAL_FILES is requested on EDT” 报错，并恢复在 2026.3 上变灰或消失的 CVS 菜单项（Check Out、建分支/标签、Edit and Watch、Work Offline）。标签按版本号建索引、缓存修订的分支信息，加快修订和标签很多的文件查看历史。由 [@avegaweiss](https://github.com/avegaweiss) 贡献（[#4](https://github.com/jieyuexing/intellij-cvs-plugin/issues/4)）。 |
 | `262.0.12` | 2026-12-07 | 降低大仓更新与空目录修剪开销：普通更新未触发分批时复用首遍估算扫描、不再全树扫第二遍；`LocalFiles` 名单改用 `LinkedHashSet`，消除大平铺目录扫描的平方级耗时；空目录修剪在子目录已不能删除时跳过读取本目录 `CVS/Entries`；传输进度文案未变化时跳过重复刷新。 |
 | `262.0.11` | 2026-12-03 | 支持 IntelliJ IDEA 2026.3（安装范围 `232`–`263.*`）。修复冲突文件无法合并：点 Resolve 现在能打开合并对话框。插件描述与更新说明只用英文；内置 CVS 客户端库的提示跟随 IDE 界面语言。 |

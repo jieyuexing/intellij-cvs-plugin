@@ -123,6 +123,11 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.14</b> — Fix IDE freezes while loading repository history (contributed by @avegaweiss, <a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/5">#5</a>):</p>
+            <ul>
+              <li>Load repository history quietly, without opening the CVS console or streaming the full <code>cvs rlog</code> output into it.</li>
+              <li>Batch CVS console output into one editor update per UI event instead of one per line, avoiding repeated editor width recalculation on the UI thread.</li>
+            </ul>
             <p><b>262.0.13</b> — Action update thread and history performance (contributed by @avegaweiss, <a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/4">#4</a>):</p>
             <ul>
               <li>Declare the update thread for CVS actions, fixing "VCS_VIRTUAL_FILES is requested on EDT" errors on IntelliJ IDEA 2026.3 and re-enabling CVS menu items (Check Out, Create Branch/Tag, Edit and Watch, Work Offline) that were greyed out or hidden there.</li>
