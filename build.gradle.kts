@@ -123,6 +123,13 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.16</b> — Message parsing fixes:</p>
+            <ul>
+              <li>Recognize update messages that GNU CVS prints with the <code>cvs update:</code> prefix for local repositories, so binary merges and conflicts with files removed in the repository are no longer reported as removals or ordinary changes.</li>
+              <li>File history keeps commit messages whose last line is a row of <code>=</code> characters.</li>
+              <li>The watchers list no longer repeats the file name and user in the Actions column.</li>
+              <li>Bytes above 127 read one at a time from the CVS connection keep their value.</li>
+            </ul>
             <p><b>262.0.15</b> — Update fixes and lighter scans:</p>
             <ul>
               <li>When a file cannot be deleted or replaced during update (for example, because it is locked), keep its old revision in <code>CVS/Entries</code> even when the IDE runs in Chinese, so the next update retries it.</li>

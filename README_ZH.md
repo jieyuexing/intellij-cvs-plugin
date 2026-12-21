@@ -106,6 +106,7 @@ IDEA 2023.2.8 自带 JBR 17.0.12。展开很大的 Changes 树可能触发 [JBR-
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| `262.0.16` | 2026-12-21 | 识别本地仓库下 GNU CVS 以 `cvs update:` 开头的更新消息，二进制文件合并和仓库已删除文件的冲突不再被报成删除或普通修改。文件历史保留最后一行是一串 `=` 的提交说明。关注者（watchers）列表的操作列不再混入文件名和用户名。从 CVS 连接逐字节读取时，大于 127 的字节不再读错。 |
 | `262.0.15` | 2026-12-21 | 更新时文件删不掉或替换不了（如被锁定），IDE 为中文界面时也保留其原修订，下次更新会重试。`CVS/Entries` 行被截断时提示 Entries 文件损坏，不再报越界错误或错读字段。预览更新（`-n`）不再覆盖已有的合并备份。识别 GNU CVS 对两边各自新增同名文件的冲突消息，删除消息中带引号的路径也能对上文件。文本上传、根目录扫描、历史分组和粘性标签加载减少重复读取。 |
 | `262.0.14` | 2026-12-21 | 修复加载仓库历史时 IDE 卡死：查历史改为静默执行，不再把完整的 `cvs rlog` 输出刷进 CVS 控制台；控制台输出改为成批写入，不再每行更新一次编辑器。由 [@avegaweiss](https://github.com/avegaweiss) 贡献（[#5](https://github.com/jieyuexing/intellij-cvs-plugin/issues/5)）。 |
 | `262.0.13` | 2026-12-20 | 为 CVS 菜单动作声明更新线程：修复 IntelliJ IDEA 2026.3 上的 “VCS_VIRTUAL_FILES is requested on EDT” 报错，并恢复在 2026.3 上变灰或消失的 CVS 菜单项（Check Out、建分支/标签、Edit and Watch、Work Offline）。标签按版本号建索引、缓存修订的分支信息，加快修订和标签很多的文件查看历史。由 [@avegaweiss](https://github.com/avegaweiss) 贡献（[#4](https://github.com/jieyuexing/intellij-cvs-plugin/issues/4)）。 |
