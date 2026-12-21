@@ -32,6 +32,13 @@ gh run watch --repo jieyuexing/intellij-cvs-plugin <databaseId>
 
 紧急时可加 `--skip-verifier` 跳过这项确认：终端会醒目警告，回执记为 `{"skipped": true}`。Marketplace 审核仍会再查一遍，但 GitHub 渠道用户会先收到这一版。
 
+2026-12-21 首次实跑（[run 50755949792](https://github.com/jieyuexing/intellij-cvs-plugin/actions/runs/50755949792)，提交 `1e1883e`，插件 262.0.16）：
+- 结果：5 个任务全部通过，均为 0 兼容性问题、0 处内部 API，只有 1 条打包历史包名警告。2026.3 这一项实际查的是 IU-263.7307.200。
+- 耗时：整次 4 分 36 秒，最慢一项 4 分 28 秒。其中恢复缓存约 40 秒，`verifyPlugin` 1 分 21 秒到 3 分 33 秒。
+- 磁盘：每个任务结束时 `~/.gradle` 占 11–13 GB，根分区剩 73–76 GB（共 145 GB）。
+- 缓存：没有写回 verify 缓存条目。
+- 发版脚本：用真实 GitHub 数据调用 `verifier_check` 能查到这次 run。
+
 本机也可跑同样的检查：`./gradlew verifyPlugin -PlocalPlatformPath=<IDE> [-PverifierIde=<版本>]`。在本机需经 `JAVA_TOOL_OPTIONS` 传代理参数（见 262.0.16 记录），5 个 IDE 包下载并解压后约占 21 GB。
 
 ## 准备与提交
