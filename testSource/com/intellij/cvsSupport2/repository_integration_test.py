@@ -315,10 +315,12 @@ def locked_update(lab):
     cvs("commit", "-m", "remove", cwd=other)
     removed = lab.locked(work)
     assert [s for s in removed if s.startswith("writer=")] == [s for s in failed if s.startswith("writer=")]
+    assert "groups={}" in removed
     assert entry(work, "locked.txt")[2] == "1.2"
     assert (work / "locked.txt").read_bytes() == b"new\n"
     (work / "locked.txt").chmod(0o444)
-    lab.run(work)
+    retry = lab.run(work)
+    assert "groups={REMOVED_FROM_REPOSITORY=[locked.txt]}" in retry
     assert not (work / "locked.txt").exists()
     assert "/locked.txt/" not in (work / "CVS/Entries").read_text()
 
@@ -354,9 +356,17 @@ def merge_update(lab):
     (work / "missing").unlink()
     (work / ".#clean.1.1").write_bytes(b"existing backup")
     before = snapshot(work)
-    lab.run(work, "preview")
+    preview = lab.run(work, "preview")
     assert snapshot(work) == before
     updated = lab.run(work)
+    # 磁盘替身立即看见恢复的文件，预览时它仍然缺失。
+    groups = ("groups={CREATED=[created], CREATED_BY_SECOND_PARTY=[collision], LOCALLY_ADDED=[added], "
+              "LOCALLY_REMOVED=[outgoing], MERGED=[clean], MERGED_WITH_CONFLICT=[conflict], "
+              "MODIFIED=[modified], REMOVED_FROM_REPOSITORY=[removed], ")
+    assert groups + "RESTORED=[missing], UNKNOWN=[unknown], UPDATED=[updated]}" in preview
+    assert groups + "UNKNOWN=[unknown], UPDATED=[missing, updated]}" in updated
+    assert (work / "collision").read_bytes() == b"local\n"
+    assert entry(work, "collision")[2] == "0"
     assert (work / "clean").read_bytes() == base.replace(b"top", b"server").replace(b"bottom", b"local")
     assert (work / ".#clean.1.1").read_bytes() == base.replace(b"bottom", b"local")
     assert (work / "conflict").read_bytes() == b"<<<<<<< conflict\nlocal\n=======\nserver\n>>>>>>> 1.2\n"

@@ -19,6 +19,7 @@ import org.netbeans.lib.cvsclient.event.ICvsListenerRegistry;
 import org.netbeans.lib.cvsclient.event.IEntryListener;
 import org.netbeans.lib.cvsclient.event.IEventSender;
 import org.netbeans.lib.cvsclient.file.FileObject;
+import org.netbeans.lib.cvsclient.file.FileUtils;
 import org.netbeans.lib.cvsclient.file.ICvsFileSystem;
 import org.netbeans.lib.cvsclient.util.BugLog;
 
@@ -161,7 +162,7 @@ public final class UpdateMessageParser extends AbstractMessageParser implements 
 
     Matcher m = NOT_IN_REPOSITORY_PATTERN.matcher(line);
     if (m.matches()) {
-      final String fileName = m.group(1).trim();
+      final String fileName = FileUtils.unquoteDiagnosticPath(m.group(1).trim());
       final FileObject fileObject = cvsFileSystem.unixFileNameToFileObject(fileName);
       processNotPertinent(fileObject);
       return;

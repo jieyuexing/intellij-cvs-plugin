@@ -21,6 +21,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.Nullable;
 import org.netbeans.lib.cvsclient.admin.Entry;
 import org.netbeans.lib.cvsclient.event.IMessageListener;
+import org.netbeans.lib.cvsclient.file.FileUtils;
 import org.netbeans.lib.cvsclient.file.ICvsFileSystem;
 
 import java.io.File;
@@ -42,10 +43,8 @@ public class UpdatedFilesManager implements IMessageListener {
   private final Set<File> myCreatedBySecondParty = new HashSet<>();
 
   private ICvsFileSystem myCvsFileSystem;
-  @NonNls private static final String CREATED_BY_SECOND_PARTY_PREFIX = "cvs server: conflict: ";
-  @NonNls private static final String CREATED_BY_SECOND_PARTY_POSTFIX1 = " created independently by second party";
-  @NonNls private static final String CREATED_BY_SECOND_PARTY_POSTFIX2 = " has been added, but already exists";
-
+  @NonNls private static final Pattern CREATED_BY_SECOND_PARTY = Pattern.compile(
+    "cvs (?:server|update): conflict: (.+) (?:created independently by second party|has been added, but already exists)");
 
   private CurrentMergedFileInfo myCurrentMergedFile;
   private final Collection<Entry> myNewlyCreatedEntries = new HashSet<>();
@@ -97,10 +96,12 @@ public class UpdatedFilesManager implements IMessageListener {
       ensureFileIsInMap(file);
       myCurrentMergedFile = myMergedFiles.get(file);
     }
-    else if (message.startsWith(CREATED_BY_SECOND_PARTY_PREFIX)) {
-      processMessageWithPostfix(message, CREATED_BY_SECOND_PARTY_POSTFIX1);
-      processMessageWithPostfix(message, CREATED_BY_SECOND_PARTY_POSTFIX2);
-
+    else if (message.startsWith("cvs server: conflict: ") || message.startsWith("cvs update: conflict: ")) {
+      Matcher matcher = CREATED_BY_SECOND_PARTY.matcher(message);
+      if (matcher.matches()) {
+        String path = FileUtils.unquoteDiagnosticPath(matcher.group(1));
+        myCreatedBySecondParty.add(myCvsFileSystem.getLocalFileSystem().getFile(path));
+      }
     }
     else if (MERGE_PATTERN.matcher(message).matches()) {
       Matcher matcher = MERGE_PATTERN.matcher(message);
@@ -122,17 +123,6 @@ public class UpdatedFilesManager implements IMessageListener {
 
   private static String normalizePath(final String pathInRepository) {
     return pathInRepository.replace(File.separatorChar, '/');
-  }
-
-  private void processMessageWithPostfix(final String message, final String postfix) {
-    if (message.endsWith(postfix)) {
-      String pathInRepository = message.substring(CREATED_BY_SECOND_PARTY_PREFIX.length(),
-                                                  message.length()
-                                                  -
-                                                  postfix.length());
-      File ioFile = myCvsFileSystem.getLocalFileSystem().getFile(pathInRepository);
-      myCreatedBySecondParty.add(ioFile);
-    }
   }
 
   private void ensureFileIsInMap(final File file) {

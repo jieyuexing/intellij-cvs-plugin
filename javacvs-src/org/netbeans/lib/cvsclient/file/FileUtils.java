@@ -26,6 +26,11 @@ import java.util.StringTokenizer;
 public final class FileUtils {
   @NonNls private static final String U_PREFIX = "u=";
 
+  // GNU CVS 的诊断消息可能用反引号和单引号包住路径，普通状态行不加引号。
+  public static String unquoteDiagnosticPath(String path) {
+    return path.startsWith("`") && path.endsWith("'") ? path.substring(1, path.length() - 1) : path;
+  }
+
   /**
    * Copies the specified sourceFile to the specified targetFile.
    */
