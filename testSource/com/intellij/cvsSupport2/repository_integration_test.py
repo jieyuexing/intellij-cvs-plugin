@@ -1,12 +1,13 @@
 """构建后用本机 GNU CVS 验证工作区、管理文件和插件收到的更新分组。"""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
-import sys
 
 sys.dont_write_bytecode = True
 
@@ -251,8 +252,7 @@ def compile_driver(tmp):
     (tmp / "messages").mkdir()
     shutil.copyfile(ROOT / "smartcvs-src/messages/SmartCvsSrcBundle_zh.properties",
                     tmp / "messages/SmartCvsSrcBundle.properties")
-    return [JBR / "bin/java", "-Dcvs.binary=" + CVS, f"-Djava.io.tmpdir={tmp}",
-            f"-Didea.system.path={tmp}", "-cp", cp, "RepositoryTest"]
+    return cp
 
 
 def edit(path, data):
@@ -268,9 +268,11 @@ def entry(work, name):
 
 
 class Lab:
-    def __init__(self, tmp):
+    def __init__(self, tmp, cp):
+        tmp.mkdir()
         self.tmp = tmp
-        self.java = compile_driver(tmp)
+        self.java = [JBR / "bin/java", "-Dcvs.binary=" + CVS, f"-Djava.io.tmpdir={tmp}",
+                     f"-Didea.system.path={tmp}", "-cp", cp, "RepositoryTest"]
         self.repo = tmp / "repo"
         self.root = f":local:{self.repo}"
         cvs("-d", self.root, "init")
@@ -311,7 +313,7 @@ class Lab:
     def run(self, work, command="update", *args):
         result = subprocess.run([*self.java, work, self.repo, command, *args], check=True, timeout=30,
                                 stdout=subprocess.PIPE, text=True)
-        print(result.stdout, end="")
+        print(work.name, command, *args, result.stdout.strip(), sep=" ")
         return result.stdout.splitlines()
 
 
@@ -501,8 +503,11 @@ def round_trip(lab):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="cvs-repository-") as directory:
-        lab = Lab(Path(directory))
-        round_trip(lab)
-        branches(lab)
-        merge_update(lab)
-        locked_update(lab)
+        tmp = Path(directory)
+        cp = compile_driver(tmp)
+        # 只共享编译结果，每个场景独占仓库、工作区和 IDE 缓存。
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(case, Lab(tmp / case.__name__, cp))
+                    for case in (round_trip, branches, locked_update, merge_update)]
+            for job in jobs:
+                job.result()
