@@ -334,8 +334,6 @@ public final class RequestProcessor implements IRequestProcessor {
 
   private boolean handleResponses(IConnectionStreams connectionStreams, IResponseHandler responseHandler)
     throws CommandException, IOException {
-    //final ErrorDefendingResponseHandler proxy = new ErrorDefendingResponseHandler(myTimeout, responseHandler);
-
     final ResponseParser responseParser = new ResponseParser(responseHandler, clientEnvironment.getCharset());
     final StringBuilder responseBuffer = new StringBuilder(32);
     while (true) {

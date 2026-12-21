@@ -98,8 +98,6 @@ public final class Requests {
 	}
 
 	public void addLocalPathDirectoryRequest() {
-		//final String repositoryPath = cvsFileSystem.getRepositoryForDirectory(DirectoryObject.getRoot(), adminReader);
-		//addRequest(new LocalDirectoryRequest(repositoryPath));
           addDirectoryRequest(DirectoryObject.getRoot());
 	}
 
