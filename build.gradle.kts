@@ -123,6 +123,14 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.15</b> — Update fixes and lighter scans:</p>
+            <ul>
+              <li>When a file cannot be deleted or replaced during update (for example, because it is locked), keep its old revision in <code>CVS/Entries</code> even when the IDE runs in Chinese, so the next update retries it.</li>
+              <li>Report truncated <code>CVS/Entries</code> lines as a corrupted Entries file instead of failing with an index error or silently misreading the remaining fields.</li>
+              <li>Update preview (<code>-n</code>) no longer overwrites existing merge backup files.</li>
+              <li>Recognize GNU CVS messages for files added independently on both sides as conflicts, and match quoted paths in removal messages to the right file.</li>
+              <li>Read less during text uploads, root discovery, history grouping and sticky tag loading.</li>
+            </ul>
             <p><b>262.0.14</b> — Fix IDE freezes while loading repository history (contributed by @avegaweiss, <a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/5">#5</a>):</p>
             <ul>
               <li>Load repository history quietly, without opening the CVS console or streaming the full <code>cvs rlog</code> output into it.</li>
