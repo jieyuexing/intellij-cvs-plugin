@@ -68,6 +68,17 @@ public class StickyTagFixture {
         info.cacheAll();
         check("Tchanged".equals(info.getStickyTag()), "完整加载纠正先取的过期 Tag");
       }
+      case "after-load" -> {
+        // 完整加载后到首次取 Tag 之间文件变化（新建、改写）且尚未收到失效事件，首次取值仍以磁盘为准。
+        Files.delete(tag);
+        info.cacheAll();
+        Files.writeString(tag, "Tcreated\n");
+        check("Tcreated".equals(info.getStickyTag()), "完整加载时无 Tag，之后新建");
+        info.clearAll();
+        info.cacheAll();
+        Files.writeString(tag, "Tchanged\n");
+        check("Tchanged".equals(info.getStickyTag()), "完整加载后改写 Tag");
+      }
       case "equivalence" -> {
         check("Tfirst".equals(info.getStickyTag()) && !info.isLoaded(), "独立取 Tag");
         Files.delete(tag);
@@ -151,8 +162,11 @@ class StickyTagTest(unittest.TestCase):
     def test_stale_tag(self):
         self.run_fixture("stale")
 
+    def test_tag_changed_after_load(self):
+        self.run_fixture("after-load")
+
     def test_tag_reads(self):
-        # 先完整加载再取 Tag 只读一次；先单独取 Tag 时完整加载会再读一次以纠正过期值。
+        # 完整加载不读 Tag，首次取时读一次；先单独取再完整加载时，完整加载作废旧值，再取时重读。
         for case, expected in (("cold", 1), ("tag-first", 2)):
             with self.subTest(case=case):
                 reads = int(self.run_fixture(case))

@@ -77,8 +77,8 @@ public class CvsInfo {
       loadCvsRoot();
       loadEntries();
       loadRepository();
-      // 完整加载总是重读 Tag：单独取 Tag 时不监听管理文件，这里借重读纠正可能过期的值。
-      loadStickyTag();
+      // Tag 只经 getStickyTag 读取：完整加载不读，只作废先前单独读的值（那时未监听管理文件，可能已过期）。
+      myStickyTagIsLoaded = false;
 
       if (myRepository != null && myConnectionSettings != null && myConnectionSettings.REPOSITORY != null) {
         myRepository = CvsUtil.getRelativeRepositoryPath(myRepository, myConnectionSettings.REPOSITORY);
