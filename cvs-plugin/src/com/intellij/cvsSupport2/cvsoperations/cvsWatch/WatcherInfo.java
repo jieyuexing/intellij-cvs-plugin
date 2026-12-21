@@ -15,7 +15,7 @@
  */
 package com.intellij.cvsSupport2.cvsoperations.cvsWatch;
 
-import com.intellij.openapi.util.text.StringUtil;
+import java.util.Arrays;
 
 /**
  * author: lesya
@@ -28,7 +28,7 @@ public class WatcherInfo {
   public static WatcherInfo createOn(String string){
     String[] strings = string.split("\t");
     if (strings.length < 2) return null;
-    return new WatcherInfo(strings[0], strings[1], StringUtil.join(strings, ", "));
+    return new WatcherInfo(strings[0], strings[1], String.join(", ", Arrays.copyOfRange(strings, 2, strings.length)));
   }
 
   private WatcherInfo(String file, String user, String actions) {
