@@ -27,7 +27,6 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vfs.VirtualFile;
-import org.jetbrains.annotations.NonNls;
 import org.netbeans.lib.cvsclient.file.*;
 
 import java.io.File;
@@ -46,7 +45,6 @@ public class StoringLineSeparatorsLocalFileWriter implements ILocalFileWriter {
   private final String myCvsRoot;
   private final ReceiveTextFilePreprocessor myReceiveTextFilePreprocessor;
   private final ProjectContentInfoProvider myProjectContentInfoProvider;
-  @NonNls private static final String COULD_NOT_DELETE_FILE_PREFIX = "Could not delete file ";
 
   public StoringLineSeparatorsLocalFileWriter(ReceiveTextFilePreprocessor preprocessor,
                                               ErrorProcessor errorProcessor,
@@ -158,7 +156,7 @@ public class StoringLineSeparatorsLocalFileWriter implements ILocalFileWriter {
     File file = fileSystem.getFile(fileObject);
     VcsException vcsEx = new CvsException(ex.getLocalizedMessage() + ": " + file.getAbsolutePath(), cvsRoot);
     try {
-      if (ex.getLocalizedMessage().startsWith(COULD_NOT_DELETE_FILE_PREFIX)) {
+      if (ex instanceof LocalFileWriter.DeleteFileException) {
         myUpdatedFilesManager.couldNotUpdateFile(file);
         vcsEx.setVirtualFile(CvsVfsUtil.findFileByIoFile(file));
       }

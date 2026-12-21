@@ -123,7 +123,13 @@ public final class LocalFileWriter implements ILocalFileWriter {
       fileReadOnlyHandler.setFileReadOnly(file, false);
     }
     if (!file.delete()) {
-      throw new IOException(SmartCvsSrcBundle.message("could.not.delete.file.error.message", file));
+      throw new DeleteFileException(file);
+    }
+  }
+
+  public static final class DeleteFileException extends IOException {
+    private DeleteFileException(File file) {
+      super(SmartCvsSrcBundle.message("could.not.delete.file.error.message", file));
     }
   }
 
