@@ -106,7 +106,7 @@ final public class LogMessageParser extends AbstractMessageParser {
       addingDescription = false;
     }
     if (processingRevision) {
-      revision.setMessage(getMessageFromBuffer());
+      revision.setMessage(getMessageFromBuffer(true));
       logInfo.addRevision(revision);
       revision = null;
       processingRevision = false;
@@ -119,15 +119,17 @@ final public class LogMessageParser extends AbstractMessageParser {
     logMessageBuffer = null;
   }
 
-  private String getMessageFromBuffer() {
-    if (logMessageBuffer.size() > 0 && lastLogMessageIsFinalSeparator(logMessageBuffer.get(logMessageBuffer.size()-1))) {
-      logMessageBuffer.remove(logMessageBuffer.size()-1);
-    }
-    else if (logMessageBuffer.size() > 1 &&
-      lastLogMessageIsFinalSeparator(logMessageBuffer.get(logMessageBuffer.size()-2)) &&
-      logMessageBuffer.get(logMessageBuffer.size()-1).length() == 0) {
-      logMessageBuffer.remove(logMessageBuffer.size()-2);
-      logMessageBuffer.remove(logMessageBuffer.size()-1);
+  private String getMessageFromBuffer(boolean stripFinalSeparator) {
+    if (stripFinalSeparator) {
+      if (logMessageBuffer.size() > 0 && lastLogMessageIsFinalSeparator(logMessageBuffer.get(logMessageBuffer.size()-1))) {
+        logMessageBuffer.remove(logMessageBuffer.size()-1);
+      }
+      else if (logMessageBuffer.size() > 1 &&
+        lastLogMessageIsFinalSeparator(logMessageBuffer.get(logMessageBuffer.size()-2)) &&
+        logMessageBuffer.get(logMessageBuffer.size()-1).length() == 0) {
+        logMessageBuffer.remove(logMessageBuffer.size()-2);
+        logMessageBuffer.remove(logMessageBuffer.size()-1);
+      }
     }
 
     if (logMessageBuffer.size() > 0) {
@@ -302,7 +304,7 @@ final public class LogMessageParser extends AbstractMessageParser {
         logMessageBuffer.remove(logMessageBuffer.size()-1);
       }
       processingRevision = false;
-      revision.setMessage(getMessageFromBuffer());
+      revision.setMessage(getMessageFromBuffer(false));
 
       logInfo.addRevision(revision);
     }
