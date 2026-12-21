@@ -422,13 +422,10 @@ public final class Entry implements Cloneable {
     slashPositions[0] = 0;
     for (int i = 1; i < 5; i++) {
       slashPositions[i] = entryLine.indexOf('/', slashPositions[i - 1] + 1);
-    }
-
-    // Test if this is a D on its own, a special case indicating that
-    // directories are understood and there are no subdirectories
-    // in the current folder
-    if (slashPositions[1] < 1) {
-      throw new InvalidEntryFormatException();
+      // 缺斜杠（单独的 D 或被截断的行）按格式错误处理，避免越界或把后续字段错读成 Tag。
+      if (slashPositions[i] <= slashPositions[i - 1]) {
+        throw new InvalidEntryFormatException();
+      }
     }
 
     // note that the parameters to substring are treated as follows:

@@ -3,8 +3,7 @@
 迁移自 EntriesReaderTest.java、EntriesReadWriteTest.java，
 并纳入 InvalidEntryLineTest.java 的反斜杠样本（旧测试断言读出 fileName=null 的条目，
 与现行 Entry.parseLine 抛出 InvalidEntryFormatException 的实现冲突，以现行实现为准）。
-缺第 2–4 个斜杠的截断行（如 /a/b、D/a/b、/a/b/c、/a/b/c/d）现行实现会越界或静默吞掉，
-暂不纳入本测试断言以免在未修复前阻断离线套件。
+缺第 2–4 个斜杠的截断行（如 /a/b、D/a/b、/a/b/c、/a/b/c/d）也必须报格式错误。
 """
 import os
 from pathlib import Path
@@ -104,6 +103,11 @@ public class EntriesIoFixture {
     checkInvalid("single-slash", "/", tempDir);
     checkInvalid("backslash", "\\", tempDir);
     checkInvalid("dir-only-name", "D/onlyname", tempDir);
+    // 截断行缺第 2–4 个斜杠：旧实现越界或静默吞掉，把剩余字段错读成 Tag。
+    checkInvalid("truncated-2", "/a/b", tempDir);
+    checkInvalid("truncated-dir-2", "D/a/b", tempDir);
+    checkInvalid("truncated-3", "/a/b/c", tempDir);
+    checkInvalid("truncated-4", "/a/b/c/d", tempDir);
   }
 
   private static List<String> serializedEntries(Entries entries) {
