@@ -3,7 +3,7 @@ document_kind: engineering-roadmap
 roadmap_status: planned
 owner: jieyuexing
 decision_authority: maintainer-explicit-approval
-last_updated: 2026-08-01
+last_updated: 2026-12-21
 ---
 
 # Rust 性能路线图
@@ -91,6 +91,21 @@ flowchart TD
 4. 输入/输出合同可在不传递 IntelliJ 对象、不复制凭据和不改变 CVS 语义的情况下固定。
 
 未同时达到即保持 `planned`、转为 `deferred/rejected`，不创建 crate。
+
+Java 侧已知热点（2026-12 静态审计 + 微基准；不是 Phase 0 的 IDE 实测）：
+
+| 热点 | 状态 | 回归守卫 |
+| --- | --- | --- |
+| 文本上传逐字节写（`SendTextFilePreprocessor`） | 已改块写 | `upload_preprocessor_test.py` |
+| 根目录扫描重复读父目录元数据（`FindAllRootsHelper`） | 已按次扫描缓存 | `root_scan_cache_test.py` |
+| 历史分组逐条线性查重（`CvsChangeList`） | 已改集合查重 | `history_grouping_test.py` |
+| 完整加载后再读 Tag（`CvsInfo`） | 已去重 | `sticky_tag_test.py` |
+| 更新落盘每条目整份读、排序、写 `Entries` | 未做，下一批首选 | — |
+| 控制帧单字节读取 + 每行多个正则 | 未做 | — |
+| 压缩流缓冲仅 512 B、命令前强制登录探测 | 未做 | — |
+| 目录 VFS 事件持锁线性扫描缓存目录 | 未做 | — |
+
+本轮没有 IDE profiling，没有证据满足上面的 30% CPU 条件，Rust spike 仍不启动。
 
 ### Phase 2 — 隔离 spike
 
