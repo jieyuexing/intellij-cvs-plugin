@@ -154,6 +154,7 @@ public class LoadHistoryOperation extends LocalPathIndifferentOperation {
 
   private CvsResult internalRun(Project project) {
     final CvsOperationExecutor executor = new CvsOperationExecutor(project);
+    executor.setIsQuietOperation(true);
     executor.performActionSync(new CommandCvsHandler(CvsBundle.message("browse.changes.load.history.progress.title"), this),
                                CvsOperationExecutorCallback.EMPTY);
     return executor.getResult();
