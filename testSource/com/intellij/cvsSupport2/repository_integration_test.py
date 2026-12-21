@@ -66,7 +66,11 @@ public class RepositoryTest implements ProjectContentInfoProvider, ErrorProcesso
         command = checkout;
         firstFile = args.length;
       }
-      case "add" -> command = new AddCommand();
+      case "add", "add-binary" -> {
+        var add = new AddCommand();
+        if (args[2].equals("add-binary")) add.setKeywordSubst(KeywordSubstitution.BINARY);
+        command = add;
+      }
       case "remove" -> {
         var remove = new RemoveCommand();
         remove.setDeleteBeforeRemove(true);
@@ -252,9 +256,9 @@ def compile_driver(tmp):
 
 
 def edit(path, data):
+    # 相对前一次时间戳错开，避免 CVS 按秒比较时漏掉连续编辑。
+    stamp = (path.stat().st_mtime if path.exists() else time.time()) - 120
     path.write_bytes(data)
-    # CVS 按秒比较修改时间，确保同一秒的修改也会上传。
-    stamp = time.time() - 120
     os.utime(path, (stamp, stamp))
 
 
@@ -453,9 +457,52 @@ def branches(lab):
     assert (work / ".#kept.1.1").read_bytes() == base.replace(b"bottom", b"local")
 
 
+def round_trip(lab):
+    work, _ = lab.seed("formats", {"text": b"base\n", "cr": b"base\n"})
+    binary = b"\ncontent\n\r\n\x00\xff\x80\r$Id$\n$Revision$"
+    (work / "Class.class").write_bytes(binary)
+    lab.command(work, "add-binary", "Class.class")
+    assert entry(work, "Class.class")[4] == "-kb"
+    edit(work / "cr", b"1\r2\r3")
+    edit(work / "text", b"111\r\n222\r\n333")
+    lab.command(work, "commit", "Class.class", "cr", "text")
+
+    # 每次从提交的修订直接读取原始字节，避免检出时的换行转换掩盖错误。
+    def repository_bytes(name):
+        revision = entry(work, name)[2]
+        return subprocess.check_output([CVS, "-f", "-Q", "-d", lab.root, "checkout", "-p",
+                                        "-r", revision, "formats/" + name], timeout=15)
+
+    assert repository_bytes("Class.class") == binary
+    assert repository_bytes("cr") == b"1\n2\n3"
+    assert repository_bytes("text") == b"111\n222\n333"
+    for _ in range(2):
+        lab.command(work, "commit", "text")
+        assert repository_bytes("text") == b"111\n222\n333"
+    edit(work / "text", b"111\r\n222\r\n333\r\n")
+    lab.command(work, "commit", "text")
+    assert entry(work, "text")[2] == "1.3", entry(work, "text")
+    assert repository_bytes("text") == b"111\n222\n333\n"
+
+    fresh = lab.tmp / "readback"
+    fresh.mkdir()
+    lab.command(fresh, "checkout", "formats", "copy")
+    copy = fresh / "copy"
+    assert entry(copy, "Class.class")[4] == "-kb"
+    assert (copy / "Class.class").read_bytes() == binary
+    assert (copy / "text").read_bytes() == b"111\n222\n333\n"
+    assert (copy / "cr").read_bytes() == b"1\n2\n3"
+    edit(copy / "cr", b"3\r4\r5")
+    lab.command(copy, "commit", "cr")
+    lab.command(work, "update", "cr")
+    assert entry(work, "cr")[2] == "1.3"
+    assert (work / "cr").read_bytes() == b"3\r4\r5"
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="cvs-repository-") as directory:
         lab = Lab(Path(directory))
+        round_trip(lab)
         branches(lab)
         merge_update(lab)
         locked_update(lab)
