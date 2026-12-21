@@ -213,8 +213,8 @@ public class CvsEntriesManager {
     }
   }
   public Entry getEntryFor(VirtualFile parent, String name) { return cache.get(new File(parent.file, name)); }
-  public Entry getCachedEntry(VirtualFile parent, String name) { return getEntryFor(parent, name); }
-  public void setEntryForFile(VirtualFile parent, Entry e) { cache.put(new File(parent.file, e.getFileName()), e); }
+  public Entry getCachedEntry(VirtualFile parent, String name) { return parent == null ? null : getEntryFor(parent, name); }
+  public void setEntryForFile(VirtualFile parent, Entry e) { if (parent != null) cache.put(new File(parent.file, e.getFileName()), e); }
   public void removeEntryForFile(File parent, String name) { cache.remove(new File(parent, name)); }
   public CvsEntriesManager getCvsInfoFor(VirtualFile f) { return this; }
   public void clearStickyInformation() {}
@@ -226,11 +226,12 @@ public class CvsEntriesManager {
 }
 
 
-def compile_driver(tmp):
+def compile_driver(tmp, *, extra_services=None, extra_sources=()):
     platform = IDE_LIB.parent / "plugins/platform-vcs-plugin/lib"
     cp = os.pathsep.join(map(str, (tmp, CP, platform / "*", platform / "modules/*")))
     sources = []
     services = {**STUBS, **SERVICES, "UploadIntegration.java": JAVA, "RepositoryTest.java": DRIVER}
+    services.update(extra_services or {})
     for name in ("com/intellij/cvsSupport2/CvsUtil.java", "com/intellij/openapi/diagnostic/Logger.java",
                  "com/intellij/openapi/application/PathManager.java"):
         del services[name]
@@ -240,6 +241,7 @@ def compile_driver(tmp):
         path.write_text(code, encoding="utf-8")
         sources.append(path)
     plugin = Path(os.environ.get("CVS_TEST_ROOT", ROOT)) / "cvs-plugin/src/com/intellij/cvsSupport2"
+    sources.extend(plugin / path for path in extra_sources)
     sources.extend(plugin / path for path in (
         "updateinfo/UpdatedFilesProcessor.java",
         "util/CvsFileUtil.java",
@@ -310,8 +312,8 @@ class Lab:
         finally:
             work.chmod(mode)
 
-    def run(self, work, command="update", *args):
-        result = subprocess.run([*self.java, work, self.repo, command, *args], check=True, timeout=30,
+    def run(self, work, command="update", *args, cwd=None):
+        result = subprocess.run([*self.java, work, self.repo, command, *args], cwd=cwd, check=True, timeout=30,
                                 stdout=subprocess.PIPE, text=True)
         print(work.name, command, *args, result.stdout.strip(), sep=" ")
         return result.stdout.splitlines()
