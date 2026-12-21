@@ -191,7 +191,7 @@ public class ReadThread implements Runnable {
 
   private synchronized int internalRead() {
     try {
-      return (char)myBuffer[myFirstIndex++];
+      return Byte.toUnsignedInt(myBuffer[myFirstIndex++]);
     }
     finally {
       if (myFirstIndex > myLastIndex) {
