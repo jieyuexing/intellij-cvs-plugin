@@ -191,7 +191,7 @@ public final class RequestProcessor implements IRequestProcessor {
           sendRequest(requests.getResponseExpectingRequest(), connectionStreams);
           connectionStreams.flushForReading();
 
-          myResult = handleResponses(connectionStreams, new DefaultResponseHandler());
+          myResult = handleResponses(connectionStreams, new DefaultResponseHandler(globalOptions.isDoNoChanges()));
         }
         catch (IOException e) {
           myIOException = e;

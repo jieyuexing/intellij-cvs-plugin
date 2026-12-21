@@ -1,4 +1,5 @@
 """构建后用本机 GNU CVS 验证工作区、管理文件和插件收到的更新分组。"""
+import base64
 import os
 from pathlib import Path
 import shutil
@@ -16,6 +17,8 @@ from upload_integration_test import CP, CVS, IDE_LIB, JAVA, JBR, ROOT, STUBS, cv
 DRIVER = r"""
 import java.io.*;
 import java.util.*;
+import com.intellij.cvsSupport2.CvsUtil;
+import com.intellij.cvsSupport2.application.CvsEntriesManager;
 import com.intellij.cvsSupport2.cvsoperations.common.*;
 import com.intellij.cvsSupport2.cvsoperations.cvsErrors.ErrorProcessor;
 import com.intellij.cvsSupport2.cvsoperations.cvsMessages.CvsMessagesTranslator;
@@ -27,6 +30,8 @@ import com.intellij.openapi.vfs.VirtualFile;
 import org.netbeans.lib.cvsclient.*;
 import org.netbeans.lib.cvsclient.admin.AdminReader;
 import org.netbeans.lib.cvsclient.command.*;
+import org.netbeans.lib.cvsclient.command.commit.CommitCommand;
+import org.netbeans.lib.cvsclient.event.IEntryListener;
 import org.netbeans.lib.cvsclient.command.update.UpdateCommand;
 import org.netbeans.lib.cvsclient.connection.*;
 import org.netbeans.lib.cvsclient.event.EventManager;
@@ -42,10 +47,31 @@ public class RepositoryTest implements ProjectContentInfoProvider, ErrorProcesso
 
   public static void main(String[] args) throws Exception {
     System.setProperty("test.repo", args[1]);
-    var update = new UpdateCommand();
-    update.setBuildDirectories(true);
-    for (int i = 2; i < args.length; i++) update.addFileObject(FileObject.createInstance("/" + args[i]));
-    new RepositoryTest().run(new File(args[0]), args[1], update);
+    AbstractCommand command;
+    switch (args[2]) {
+      case "commit" -> {
+        var commit = new CommitCommand();
+        commit.setMessage("local");
+        command = commit;
+      }
+      case "update", "preview" -> {
+        var update = new UpdateCommand();
+        update.setBuildDirectories(true);
+        update.getGlobalOptions().setDoNoChanges(args[2].equals("preview"));
+        command = update;
+      }
+      default -> throw new IllegalArgumentException(args[2]);
+    }
+    for (int i = 3; i < args.length; i++) command.addFileObject(FileObject.createInstance("/" + args[i]));
+    new RepositoryTest().run(new File(args[0]), args[1], command);
+  }
+
+  // 复用生产私有监听器，保留写入 CVS/Conflicts 的实际时机和修订顺序。
+  static IEntryListener mergeListener(IClientEnvironment env, UpdatedFilesManager files) throws Exception {
+    var type = Class.forName("com.intellij.cvsSupport2.cvsoperations.common.CvsCommandOperation$MergeSupportingEntryListener");
+    var ctor = type.getDeclaredConstructor(IClientEnvironment.class, CvsEntriesManager.class, UpdatedFilesManager.class);
+    ctor.setAccessible(true);
+    return (IEntryListener)ctor.newInstance(env, CvsEntriesManager.getInstance(), files);
   }
 
   void run(File work, String repo, Command command) throws Exception {
@@ -58,6 +84,8 @@ public class RepositoryTest implements ProjectContentInfoProvider, ErrorProcesso
       new DefaultIgnoreFileFilter(), new com.intellij.cvsSupport2.javacvsImpl.FileReadOnlyHandler(), "UTF-8");
     var events = new EventManager("UTF-8");
     files.setCvsFileSystem(env.getCvsFileSystem());
+    CvsEntriesManager.getInstance().load(work);
+    events.addEntryListener(mergeListener(env, files));
     events.addMessageListener(files);
     var results = new UploadIntegration.Results();
     var translator = new CvsMessagesTranslator(results, env.getCvsFileSystem(), files, repo);
@@ -71,6 +99,11 @@ public class RepositoryTest implements ProjectContentInfoProvider, ErrorProcesso
       }, -1);
     boolean ok = command.execute(processor, events, events, env, v -> {});
     translator.operationCompleted();
+    for (File f : work.listFiles()) if (files.isMerged(f) && !command.getGlobalOptions().isDoNoChanges()) {
+      var file = new VirtualFile(f);
+      System.out.println("revisions=" + f.getName() + CvsUtil.getAllRevisionsForFile(file));
+      System.out.println("backup=" + f.getName() + "|" + Base64.getEncoder().encodeToString(CvsUtil.getStoredContentForFile(file)));
+    }
     System.out.println("ok=" + ok);
     System.out.println("groups=" + results.updated);
     System.out.println("errors=" + results.errors);
@@ -102,8 +135,10 @@ import java.nio.file.Files;
 public class FileDocumentManager {
   public static FileDocumentManager getInstance() { return new FileDocumentManager(); }
   public Object getDocument(VirtualFile file) { return null; }
-  public String getLineSeparator(VirtualFile file, Object project) throws Exception {
-    String text = Files.readString(file.file.toPath());
+  public String getLineSeparator(VirtualFile file, Object project) {
+    String text;
+    try { text = Files.readString(file.file.toPath()); }
+    catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     return text.contains("\r\n") ? "\r\n" : text.contains("\r") ? "\r" : "\n";
   }
 }
@@ -131,16 +166,24 @@ public class CvsEntriesManager {
   public static CvsEntriesManager getInstance() { return INSTANCE; }
   public boolean isActive() { return true; }
   public Entry getEntryFor(VirtualFile file) { return getEntryFor(file.getParent(), file.getName()); }
-  public Entry getEntryFor(VirtualFile parent, String name) {
-    Path entries = parent.file.toPath().resolve("CVS/Entries");
-    try {
-      if (Files.exists(entries)) for (String line : Files.readAllLines(entries)) {
-        if (line.startsWith("/" + name + "/") || line.startsWith("D/" + name + "/"))
-          return Entry.createEntryForLine(line);
+  // 模拟刷新前的 IDE 条目缓存。实际落盘由 AdminWriterOnCache 完成。
+  private final Map<File, Entry> cache = new HashMap<>();
+  public void load(File work) throws IOException {
+    try (var paths = Files.walk(work.toPath())) {
+      for (Path p : paths.filter(path -> path.endsWith("CVS/Entries")).toList()) {
+        for (String line : Files.readAllLines(p)) {
+          if (line.startsWith("/") || line.startsWith("D/")) {
+            var entry = Entry.createEntryForLine(line);
+            cache.put(p.getParent().getParent().resolve(entry.getFileName()).toFile(), entry);
+          }
+        }
       }
-      return null;
-    } catch (IOException ex) { throw new UncheckedIOException(ex); }
+    }
   }
+  public Entry getEntryFor(VirtualFile parent, String name) { return cache.get(new File(parent.file, name)); }
+  public Entry getCachedEntry(VirtualFile parent, String name) { return getEntryFor(parent, name); }
+  public void setEntryForFile(VirtualFile parent, Entry e) { cache.put(new File(parent.file, e.getFileName()), e); }
+  public void removeEntryForFile(File parent, String name) { cache.remove(new File(parent, name)); }
   public CvsEntriesManager getCvsInfoFor(VirtualFile f) { return this; }
   public void clearStickyInformation() {}
   public void clearAll() {}
@@ -167,6 +210,7 @@ def compile_driver(tmp):
     plugin = Path(os.environ.get("CVS_TEST_ROOT", ROOT)) / "cvs-plugin/src/com/intellij/cvsSupport2"
     sources.extend(plugin / path for path in (
         "updateinfo/UpdatedFilesProcessor.java",
+        "util/CvsFileUtil.java",
         "cvsoperations/javacvsSpecificImpls/AdminWriterOnCache.java",
         "javacvsImpl/io/StoringLineSeparatorsLocalFileWriter.java",
         "javacvsImpl/io/ReceiveTextFilePreprocessor.java",
@@ -227,8 +271,8 @@ class Lab:
         finally:
             work.chmod(mode)
 
-    def run(self, work, *args):
-        result = subprocess.run([*self.java, work, self.repo, *args], check=True, timeout=30,
+    def run(self, work, command="update", *args):
+        result = subprocess.run([*self.java, work, self.repo, command, *args], check=True, timeout=30,
                                 stdout=subprocess.PIPE, text=True)
         print(result.stdout, end="")
         return result.stdout.splitlines()
@@ -256,7 +300,7 @@ def locked_update(lab):
 
     shutil.rmtree(work / "sub")
     (work / "locked.txt").unlink()
-    lab.run(work, "locked.txt")
+    lab.run(work, "update", "locked.txt")
     assert (work / "locked.txt").read_bytes() == b"new\n"
     assert not (work / "sub").exists()
     entries = work / "CVS/Entries"
@@ -279,6 +323,53 @@ def locked_update(lab):
     assert "/locked.txt/" not in (work / "CVS/Entries").read_text()
 
 
+def snapshot(work):
+    return {p.relative_to(work): p.read_bytes() for p in work.rglob("*") if p.is_file()}
+
+
+def merge_update(lab):
+    base = b"top\n1\n2\n3\n4\n5\nbottom\n"
+    names = ["conflict", "modified", "updated", "removed", "outgoing", "missing"]
+    work, other = lab.seed("merge", {"clean": base, **{name: b"base\n" for name in names}})
+    edit(work / "collision", b"local\n")
+    cvs("add", "collision", cwd=work)
+    edit(other / "clean", base.replace(b"top", b"server"))
+    for name in ("conflict", "updated", "created", "collision"):
+        edit(other / name, b"server\n")
+    cvs("add", "created", "collision", cwd=other)
+    cvs("remove", "-f", "removed", cwd=other)
+    cvs("commit", "-m", "remote", cwd=other)
+
+    edit(work / "conflict", b"local\n")
+    failed = lab.run(work, "commit", "conflict")
+    assert "ok=false" in failed
+    assert any(line.startswith("errors=[false|") and "Up-to-date check failed" in line and "conflict" in line
+               for line in failed)
+    assert (work / "conflict").read_bytes() == b"local\n"
+    edit(work / "clean", base.replace(b"bottom", b"local"))
+    for name in ("modified", "added", "unknown"):
+        edit(work / name, b"local\n")
+    cvs("add", "added", cwd=work)
+    cvs("remove", "-f", "outgoing", cwd=work)
+    (work / "missing").unlink()
+    (work / ".#clean.1.1").write_bytes(b"existing backup")
+    before = snapshot(work)
+    lab.run(work, "preview")
+    assert snapshot(work) == before
+    updated = lab.run(work)
+    assert (work / "clean").read_bytes() == base.replace(b"top", b"server").replace(b"bottom", b"local")
+    assert (work / ".#clean.1.1").read_bytes() == base.replace(b"bottom", b"local")
+    assert (work / "conflict").read_bytes() == b"<<<<<<< conflict\nlocal\n=======\nserver\n>>>>>>> 1.2\n"
+    assert (work / ".#conflict.1.1").read_bytes() == b"local\n"
+    assert entry(work, "conflict")[2] == "1.2"
+    assert entry(work, "conflict")[3].startswith("Result of merge+")
+    assert "revisions=conflict[1.1, 1.1, 1.2]" in updated
+    assert "revisions=clean[1.1, 1.1, 1.2]" in updated
+    assert "backup=conflict|" + base64.b64encode(b"local\n").decode() in updated
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="cvs-repository-") as directory:
-        locked_update(Lab(Path(directory)))
+        lab = Lab(Path(directory))
+        merge_update(lab)
+        locked_update(lab)

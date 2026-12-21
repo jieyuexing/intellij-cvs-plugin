@@ -34,6 +34,16 @@ import java.util.Date;
  */
 public final class DefaultResponseHandler extends AbstractResponseHandler {
 
+  private final boolean doNoChanges;
+
+  public DefaultResponseHandler() {
+    this(false);
+  }
+
+  public DefaultResponseHandler(boolean doNoChanges) {
+    this.doNoChanges = doNoChanges;
+  }
+
   // Implemented ============================================================
 
   @Override
@@ -184,6 +194,8 @@ public final class DefaultResponseHandler extends AbstractResponseHandler {
                                       String repositoryFilePath,
                                       String newName,
                                       IClientEnvironment clientEnvironment) throws IOException {
+    // GNU CVS 在 -n 预览合并时仍会发送 Copy-file，不能创建或覆盖本地备份。
+    if (doNoChanges) return;
     final FileObject fileObject = clientEnvironment.getCvsFileSystem().getFileObject(relativeLocalDirectory, repositoryFilePath);
     clientEnvironment.getLocalFileWriter().renameLocalFile(fileObject, clientEnvironment.getCvsFileSystem(), newName);
   }
