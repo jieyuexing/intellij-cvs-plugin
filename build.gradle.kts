@@ -132,6 +132,14 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.17</b> — Diff and merge fixes (reported by @LinAcme):</p>
+            <ul>
+              <li>Fix an IDE freeze when opening a historical revision: its content is now loaded without waiting for the UI thread (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/6">#6</a>).</li>
+              <li>Stop reporting "Contents have differences only in line separators" for text files that use CRLF locally and LF in the repository (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/8">#8</a>).</li>
+              <li>Compare with Latest Repository Version now asks <code>cvs status</code> for the latest revision, so branch working copies are compared with the branch instead of trunk. If the revision cannot be determined, a load failure is shown (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/9">#9</a>).</li>
+              <li>Resolve / Merge opens files that CVS merged cleanly in a read-only three-pane diff (local before the merge, merged result, repository) instead of three identical panes. Files with conflicts still use the merge dialog (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/10">#10</a>).</li>
+              <li>File history keeps commit messages that contain pasted CVS log output.</li>
+            </ul>
             <p><b>262.0.16</b> — Message parsing fixes:</p>
             <ul>
               <li>Recognize update messages that GNU CVS prints with the <code>cvs update:</code> prefix for local repositories, so binary merges and conflicts with files removed in the repository are no longer reported as removals or ordinary changes.</li>
