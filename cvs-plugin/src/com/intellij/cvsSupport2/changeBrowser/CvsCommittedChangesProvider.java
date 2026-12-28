@@ -151,12 +151,17 @@ public class CvsCommittedChangesProvider implements CachingCommittedChangesProvi
     final CvsChangeListsBuilder builder = new CvsChangeListsBuilder(module, connectionSettings, myProject, vcsRoot);
 
     final Ref<CvsChangeList> result = new Ref<>();
+    // 连同分支基点一起查，才能分清是修改还是在分支上新建
+    final CvsRevisionNumber branchPoint = CvsChangeListsBuilder.getBranchPoint(new CvsRevisionNumber(number.asString()));
     final LoadHistoryOperation operation = new LoadHistoryOperation(connectionSettings, wrapper -> {
-      final List<Revision> revisions = wrapper.getRevisions();
-      if (revisions.isEmpty()) return;
-      final RevisionWrapper revision = new RevisionWrapper(wrapper.getFile(), revisions.get(0), null);
-      result.set(builder.addRevision(revision));
-    }, cvsLocation.getModuleName(), number.asString());
+      CvsChangeListsBuilder.markFirstBranchChanges(wrapper);
+      for (Revision revision : wrapper.getRevisions()) {
+        if (number.asString().equals(revision.getNumber().trim())) {
+          result.set(builder.addRevision(new RevisionWrapper(wrapper.getFile(), revision, null)));
+        }
+      }
+    }, cvsLocation.getModuleName(), branchPoint == null ? new String[]{number.asString()}
+                                                        : new String[]{number.asString(), branchPoint.asString()});
     final CvsResult executionResult = operation.run(myProject);
 
     if (executionResult.isCanceled()) {
@@ -331,8 +336,11 @@ public class CvsCommittedChangesProvider implements CachingCommittedChangesProvi
       final int[] changeSubRevisions = cvsChangeRevision.getSubRevisions();
       if (localSubRevisions != null && changeSubRevisions != null) {
         if (localSubRevisions.length != changeSubRevisions.length) {
+          // 分支副本停在分支基点时，分支上的修订仍待更新。标签是否一致由下面的 isDifferentBranch 判断。
+          final boolean atBranchPoint = changeList.getBranch() != null && !changeList.isDeletedOnBranchStart(filePath) &&
+                                        cvsChangeRevision.removeTailVersions(2).equals(cvsLocalRevision);
           // local is trunk, change is branch / vice versa
-          return true;
+          if (!atBranchPoint) return true;
         }
         for(int i=2; i<localSubRevisions.length; i += 2) {
           if (localSubRevisions [i] != changeSubRevisions [i]) {

@@ -23,6 +23,7 @@ import com.intellij.cvsSupport2.cvsstatuses.CvsChangeProvider;
 import com.intellij.cvsSupport2.cvsstatuses.CvsEntriesListener;
 import com.intellij.cvsSupport2.history.CvsHistoryProvider;
 import com.intellij.cvsSupport2.history.CvsRevisionNumber;
+import com.intellij.cvsSupport2.updateinfo.UpdatedFilesProcessor;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.cvsIntegration.CvsResult;
 import com.intellij.openapi.options.Configurable;
@@ -342,7 +343,8 @@ public final class CvsVcs2 extends AbstractVcs implements TransactionProvider, E
 
   @Override @Nullable
   public VcsRevisionNumber parseRevisionNumber(final String revisionNumberString) {
-    return new CvsRevisionNumber(revisionNumberString);
+    final CvsRevisionNumber number = new CvsRevisionNumber(revisionNumberString);
+    return UpdatedFilesProcessor.REMOVED.equals(number) ? null : number;
   }
 
   @Override

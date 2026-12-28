@@ -86,6 +86,10 @@ class RevisionWrapper implements Comparable<RevisionWrapper> {
     return result;
   }
 
+  static boolean isInAttic(final String file) {
+    return !stripAttic("/" + file).equals("/" + file);
+  }
+
   private static String stripAttic(final String file) {
     final int pos = file.lastIndexOf('/');
     if (pos < 0) {

@@ -9,6 +9,7 @@ import com.intellij.cvsSupport2.history.CvsRevisionNumber;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.AbstractVcs;
+import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ContentRevision;
 import com.intellij.openapi.vcs.versionBrowser.CommittedChangeList;
@@ -48,9 +49,12 @@ public class CvsChangeList implements CommittedChangeList {
   private final CvsEnvironment myEnvironment;
   private final Project myProject;
   private List<Change> myChanges;
+  private final Set<FilePath> myDeletedOnBranchStart = new HashSet<>();
   @NonNls private static final String EXP_STATE = "Exp";
   @NonNls private static final String ADDED_STATE = "added";
   @NonNls public static final String DEAD_STATE = "dead";
+  // 已有文件在分支上的首次修改，由 CvsChangeListsBuilder 标记并存入缓存。旧版本不认识它，仍按新增显示。
+  @NonNls static final String FIRST_BRANCH_CHANGE_STATE = "first branch change";
 
 
   public CvsChangeList(final Project project,
@@ -144,20 +148,32 @@ public class CvsChangeList implements CommittedChangeList {
           localFile = new File(wrapper.getFile());
         }
         final boolean added = isAdded(revision);
+        final CvsRevisionNumber number = new CvsRevisionNumber(revision.getNumber());
+        final CvsRevisionNumber previousNumber =
+          FIRST_BRANCH_CHANGE_STATE.equals(state) ? number.removeTailVersions(2) : number.getPrevNumber();
         final ContentRevision beforeRevision = added
           ? null
           : new CvsContentRevision(new File(wrapper.getFile()), localFile,
-                                   new SimpleRevision(new CvsRevisionNumber(revision.getNumber()).getPrevNumber().asString()),
+                                   new SimpleRevision(previousNumber.asString()),
                                    myEnvironment, myProject);
         final ContentRevision afterRevision = (!added && DEAD_STATE.equals(state))
           ? null
           : new CvsContentRevision(new File(wrapper.getFile()), localFile,
                                    new SimpleRevision(revision.getNumber()),
                                    myEnvironment, myProject);
+        if (added && DEAD_STATE.equals(state)) myDeletedOnBranchStart.add(afterRevision.getFile());
         myChanges.add(new Change(beforeRevision, afterRevision));
       }
     }
     return myChanges;
+  }
+
+  /**
+   * 文件在分支上的首个修订就是删除。它的 Change 仍带有 after，平台不会按删除处理。
+   */
+  boolean isDeletedOnBranchStart(@NotNull final FilePath path) {
+    getChanges();
+    return myDeletedOnBranchStart.contains(path);
   }
 
   @Override
@@ -218,6 +234,9 @@ public class CvsChangeList implements CommittedChangeList {
     }
     if (ADDED_STATE.equals(revisionState)) {
       return true;
+    }
+    if (FIRST_BRANCH_CHANGE_STATE.equals(revisionState)) {
+      return false;
     }
     // files added on branch
     final int[] subRevisions = new CvsRevisionNumber(revision.getNumber()).getSubRevisions();

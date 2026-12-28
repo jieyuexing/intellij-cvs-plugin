@@ -35,10 +35,24 @@ import java.io.File;
 public class UpdatedFilesProcessor  extends CvsMessagesAdapter {
   private static final Logger LOG = Logger.getInstance(UpdatedFilesProcessor.class);
 
+  /**
+   * 因切换分支、标签或日期而被移除，或移除前与所在目录不在同一分支的文件。它在另一分支上可能仍有待更新的修改，
+   * 而平台会把该路径下有旧版本的变更都当成已收到，所以 CvsVcs2 把它解析为 null 让平台跳过，
+   * 改由 CvsUpdateEnvironment 刷新 Incoming。
+   */
+  public static final CvsRevisionNumber REMOVED = new CvsRevisionNumber("removed");
+
   private final UpdatedFiles myUpdatedFiles;
+  private final boolean mySwitching;
+  private boolean myIncomingRefreshNeeded;
 
   public UpdatedFilesProcessor(UpdatedFiles updatedFiles) {
+    this(updatedFiles, false);
+  }
+
+  public UpdatedFilesProcessor(UpdatedFiles updatedFiles, boolean switching) {
     myUpdatedFiles = updatedFiles;
+    mySwitching = switching;
   }
 
   @Override
@@ -52,8 +66,16 @@ public class UpdatedFilesProcessor  extends CvsMessagesAdapter {
     }
     FileGroup collection = getCollectionFor(messageType, virtualFile);
     LOG.assertTrue(collection != null, String.valueOf(messageType));
-    final CvsRevisionNumber revision = message.getRevision();
-    collection.add(path, CvsVcs2.getKey(), revision);
+    if (messageType == FileMessage.REMOVED_FROM_REPOSITORY && (mySwitching || message.isRemovedFromOtherBranch())) {
+      collection.add(path, CvsVcs2.getKey(), REMOVED);
+      myIncomingRefreshNeeded = true;
+      return;
+    }
+    collection.add(path, CvsVcs2.getKey(), message.getRevision());
+  }
+
+  public boolean isIncomingRefreshNeeded() {
+    return myIncomingRefreshNeeded;
   }
 
   private FileGroup getCollectionFor(int messageType, @Nullable VirtualFile vFile) {

@@ -29,6 +29,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.util.Objects;
 
 public class FileMessage {
   public static final int UNKNOWN = -1;
@@ -57,6 +58,7 @@ public class FileMessage {
   private final int myType;
   private String myFileAbsolutePath = "";
   private CvsRevisionNumber myRevision;
+  private boolean myRemovedFromOtherBranch;
   @NonNls public static final String CONFLICT = "C";
   @NonNls private static final String U_COMMIT_OPERATION_TYPE = "U";
   @NonNls private static final String P_COMMIT_OPERATION_TYPE = "P";
@@ -87,6 +89,11 @@ public class FileMessage {
     myFileAbsolutePath = info.getFile().getAbsolutePath();
     if (entry != null) {
       myRevision = new CvsRevisionNumber(entry.getRevision());
+      if (myType == REMOVED_FROM_REPOSITORY) {
+        // 粘性日期不是分支，getStickyTagForDirectory 对它也返回 null
+        final String tag = entry.getStickyDateString() == null ? entry.getStickyInformation() : null;
+        myRemovedFromOtherBranch = !Objects.equals(tag, CvsUtil.getStickyTagForDirectory(info.getFile().getParentFile()));
+      }
     }
   }
 
@@ -134,6 +141,13 @@ public class FileMessage {
   @Nullable
   public CvsRevisionNumber getRevision() {
     return myRevision;
+  }
+
+  /**
+   * @return 文件已被移除，且原来的粘性标签与所在目录不同，例如单独切换过分支
+   */
+  public boolean isRemovedFromOtherBranch() {
+    return myRemovedFromOtherBranch;
   }
 
   private static int getUpdateOperationType(UpdatedFileInfo.UpdatedType type,

@@ -90,6 +90,7 @@ public class CvsChangeListsBuilder {
     if (!CvsChangeList.isAncestor(myRootPath, file)) {
       return null;
     }
+    markFirstBranchChanges(log);
     final List<RevisionWrapper> result = new ArrayList<>();
     for (Revision revision : log.getRevisions()) {
       if (revision != null) {
@@ -104,6 +105,36 @@ public class CvsChangeListsBuilder {
       }
     }
     return result;
+  }
+
+  /**
+   * 标出已有文件在分支上的首次修改，让它显示为相对分支基点的修改。
+   * 在分支上新建的文件，基点是已删除的 1.1。日志里没有基点时，不在 Attic 里的文件按已有文件处理。
+   */
+  static void markFirstBranchChanges(final LogInformationWrapper log) {
+    final Map<CvsRevisionNumber, String> states = new HashMap<>();
+    for (Revision revision : log.getRevisions()) {
+      if (revision != null) states.put(new CvsRevisionNumber(revision.getNumber().trim()), revision.getState());
+    }
+    for (Revision revision : log.getRevisions()) {
+      if (revision == null || CvsChangeList.DEAD_STATE.equals(revision.getState())) continue;
+      final CvsRevisionNumber branchPoint = getBranchPoint(new CvsRevisionNumber(revision.getNumber().trim()));
+      if (branchPoint == null) continue;
+      final String state = states.get(branchPoint);
+      if (state == null ? !RevisionWrapper.isInAttic(log.getFile()) : !CvsChangeList.DEAD_STATE.equals(state)) {
+        revision.setState(CvsChangeList.FIRST_BRANCH_CHANGE_STATE);
+      }
+    }
+  }
+
+  /**
+   * @return 分支首个修订的基点；其他修订以及 cvs import 使用的奇数分支返回 null
+   */
+  @Nullable
+  static CvsRevisionNumber getBranchPoint(final CvsRevisionNumber number) {
+    final int[] subRevisions = number.getSubRevisions();
+    return subRevisions != null && subRevisions.length > 2 && subRevisions[subRevisions.length - 1] == 1 &&
+           subRevisions[subRevisions.length - 2] % 2 == 0 ? number.removeTailVersions(2) : null;
   }
 
   public void add(LogInformationWrapper log) {

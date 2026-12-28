@@ -104,6 +104,14 @@ public class UpdateSettingsOnCvsConfiguration implements UpdateSettings{
     return RevisionOrDateImpl.createOn(myConfiguration.UPDATE_DATE_OR_REVISION_SETTINGS);
   }
 
+  /**
+   * @return 本次更新是否带 -A、-r 或 -D
+   */
+  public boolean isSwitching() {
+    final DateOrRevisionSettings settings = myConfiguration.UPDATE_DATE_OR_REVISION_SETTINGS;
+    return myResetSticky || settings.USE_DATE || settings.USE_BRANCH && !settings.BRANCH.isEmpty();
+  }
+
   @Override
   public boolean getMakeNewFilesReadOnly() {
     return myConfiguration.MAKE_NEW_FILES_READONLY;

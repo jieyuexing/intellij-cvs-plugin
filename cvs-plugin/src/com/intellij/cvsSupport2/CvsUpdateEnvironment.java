@@ -39,6 +39,8 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vcs.AbstractVcsHelper;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.VcsKey;
+import com.intellij.openapi.vcs.changes.ChangeListManager;
+import com.intellij.openapi.vcs.changes.committed.CommittedChangesCache;
 import com.intellij.openapi.vcs.update.*;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -134,12 +136,13 @@ public class CvsUpdateEnvironment implements UpdateEnvironment {
     try {
       final UpdateSettingsOnCvsConfiguration updateSettings = createSettingsAndUpdateContext(cvsConfiguration, contextRef);
       final UpdateHandler handler = CommandCvsHandler.createUpdateHandler(contentRoots, updateSettings, myProject, updatedFiles);
-      handler.addCvsListener(new UpdatedFilesProcessor(updatedFiles));
+      final UpdatedFilesProcessor processor = new UpdatedFilesProcessor(updatedFiles, updateSettings.isSwitching());
+      handler.addCvsListener(processor);
       CvsOperationExecutor cvsOperationExecutor = new CvsOperationExecutor(true, myProject, ModalityState.defaultModalityState());
       cvsOperationExecutor.setShowErrors(false);
       cvsOperationExecutor.performActionSync(handler, CvsOperationExecutorCallback.EMPTY);
       final CvsResult result = cvsOperationExecutor.getResult();
-      return createUpdateSessionAdapter(updatedFiles, result);
+      return createUpdateSessionAdapter(updatedFiles, result, processor.isIncomingRefreshNeeded());
     }
     finally {
       cvsConfiguration.CLEAN_COPY = false;
@@ -147,10 +150,19 @@ public class CvsUpdateEnvironment implements UpdateEnvironment {
     }
   }
 
-  private UpdateSessionAdapter createUpdateSessionAdapter(final UpdatedFiles updatedFiles, final CvsResult result) {
+  private UpdateSessionAdapter createUpdateSessionAdapter(final UpdatedFiles updatedFiles, final CvsResult result,
+                                                          final boolean refreshIncoming) {
     return new UpdateSessionAdapter(result.getErrorsAndWarnings(), result.isCanceled()) {
       @Override
       public void onRefreshFilesCompleted() {
+        if (refreshIncoming) {
+          // 平台会跳过 UpdatedFilesProcessor.REMOVED，这里读取新提交，再按更新后的本地状态刷新
+          ChangeListManager.getInstance(myProject).invokeAfterUpdate(true, () -> {
+            final CommittedChangesCache cache = CommittedChangesCache.getInstance(myProject);
+            cache.refreshAllCachesAsync(false, false);
+            cache.refreshIncomingChangesAsync();
+          });
+        }
         final FileGroup mergedWithConflictsGroup = updatedFiles.getGroupById(FileGroup.MERGED_WITH_CONFLICT_ID);
         final FileGroup binaryMergedGroup = updatedFiles.getGroupById(CvsUpdatePolicy.BINARY_MERGED_ID);
         if (!mergedWithConflictsGroup.isEmpty() || !binaryMergedGroup.isEmpty()) {

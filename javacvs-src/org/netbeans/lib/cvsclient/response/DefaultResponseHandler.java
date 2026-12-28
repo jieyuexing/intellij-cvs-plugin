@@ -172,10 +172,11 @@ public final class DefaultResponseHandler extends AbstractResponseHandler {
                                      IClientEnvironment clientEnvironment) throws IOException {
     final ICvsFileSystem fileSystem = clientEnvironment.getCvsFileSystem();
     final FileObject fileObject = fileSystem.getFileObject(relativeLocalDirectory, repositoryFilePath);
+    final Entry entry = clientEnvironment.getAdminReader().getEntry(fileObject, fileSystem);
     clientEnvironment.getLocalFileWriter().removeLocalFile(fileObject, fileSystem, clientEnvironment.getFileReadOnlyHandler());
     clientEnvironment.getAdminWriter().removeEntryForFile(fileObject, fileSystem);
     responseServices.getEventSender().notifyFileInfoListeners(
-      new UpdatedFileInfo(fileObject, fileSystem.getLocalFileSystem().getFile(fileObject), UpdatedFileInfo.UpdatedType.REMOVED, null));
+      new UpdatedFileInfo(fileObject, fileSystem.getLocalFileSystem().getFile(fileObject), UpdatedFileInfo.UpdatedType.REMOVED, entry));
   }
 
   @Override
