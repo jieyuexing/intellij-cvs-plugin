@@ -72,6 +72,7 @@ public class CvsContentRevision implements ByteBackedContentRevision {
     if (myContent == null) {
       final GetFileContentOperation operation = new GetFileContentOperation(myFile, myEnvironment, myRevision);
       CvsOperationExecutor executor = new CvsOperationExecutor(myProject);
+      executor.setIsQuietOperation(true);
       executor.performActionSync(new CommandCvsHandler(CvsBundle.message("operation.name.load.file"),
                                                        operation),
                                  CvsOperationExecutorCallback.EMPTY);
