@@ -527,6 +527,7 @@ public interface VcsContextFactory {
     def test_legacy_charsets(self):
         self.run_mode("legacy-charsets")
 
+    @unittest.skipUnless(shutil.which(CVS), "needs a cvs binary")
     def test_real_cvs_co_p_preserves_cr_and_lf(self):
         work = Path(tempfile.mkdtemp(dir=self.scratch, prefix="cvs-co-p-"))
         repo = work / "repo"
