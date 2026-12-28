@@ -46,7 +46,7 @@ public final class ResponseParser {
     }
     else if (responseName.equalsIgnoreCase("M")) {
       final byte[] line = StreamUtilities.readLineBytes(loggedInputStream);
-      responseProcessor.processMessageResponse(prepareMessageAccordingToScr39148(line), responseServices);
+      responseProcessor.processMessageResponse(line, responseServices);
       return null;
     }
 

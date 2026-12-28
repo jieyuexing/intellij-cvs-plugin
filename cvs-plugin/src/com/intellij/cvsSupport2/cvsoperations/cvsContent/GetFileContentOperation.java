@@ -27,6 +27,8 @@ import org.netbeans.lib.cvsclient.file.FileObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 
@@ -39,45 +41,35 @@ public class GetFileContentOperation extends LocalPathIndifferentOperation {
     private ByteArrayOutputStream myContent = null;
     private byte[] myBinaryContent = null;
     @NonNls private static final String TEXT_MESSAGE_TAG = "text";
-    private boolean myLastTagIsText = false;
+    private static final byte[] TAGGED_NEWLINE = "newline".getBytes(StandardCharsets.US_ASCII);
+    private boolean myPendingTaggedText;
 
     public boolean isEmpty() {
       return myContent == null && myBinaryContent == null;
     }
 
+    // CVS 在正文前发送修订号。0 字节文件只有修订号，没有正文响应。
+    void contentStarted() {
+      if (myContent == null) myContent = new ByteArrayOutputStream();
+    }
+
     public byte @NotNull [] getReadContent() {
-      if (myBinaryContent != null) {
-        return myBinaryContent;
-      } else {
-        if (!myLastTagIsText && myContent.size() > 0) {
-          myContent.write('\n');
-        }
-        return myContent.toByteArray();
-      }
+      return myBinaryContent != null ? myBinaryContent : myContent.toByteArray();
     }
 
     public void messageSent(final byte[] byteMessage, final boolean tagged) {
-      myLastTagIsText = false;
-      if (tagged) {
-        String tagType = readTagTypeFrom(byteMessage);
-        if (tagType != null) {
-          if (TEXT_MESSAGE_TAG.equals(tagType)) {
-            if (myContent == null) myContent = new ByteArrayOutputStream();
-            final int textStartPosition = tagType.length();
-            if (myContent.size() > 0) {
-              myContent.write('\n');
-            }
-            myContent.write(byteMessage, textStartPosition + 1, byteMessage.length - textStartPosition - 1);
-            myLastTagIsText = true;
-          }
-        }
-      } else {
-        if (myContent == null) myContent = new ByteArrayOutputStream();
-        if (myContent.size() > 0) {
-          myContent.write('\n');
-        }
-        myContent.write(byteMessage, 0, byteMessage.length);
+      if (tagged && !TEXT_MESSAGE_TAG.equals(readTagTypeFrom(byteMessage))) {
+        if (myPendingTaggedText && Arrays.equals(byteMessage, TAGGED_NEWLINE)) myContent.write('\n');
+        myPendingTaggedText = false;
+        return;
       }
+      myPendingTaggedText = tagged;
+      contentStarted();
+
+      // 普通 M 响应带一个换行，MT text 则保留没有末尾换行的文本。
+      final int start = tagged ? TEXT_MESSAGE_TAG.length() + 1 : 0;
+      myContent.write(byteMessage, start, byteMessage.length - start);
+      if (!tagged) myContent.write('\n');
     }
 
     private static String readTagTypeFrom(final byte[] byteMessage) {
@@ -260,6 +252,7 @@ public class GetFileContentOperation extends LocalPathIndifferentOperation {
       final String version = message.substring(5).trim();
       myRevision = version;
       myCvsRevisionNumber = new CvsRevisionNumber(version);
+      myReader.contentStarted();
     }
   }
 

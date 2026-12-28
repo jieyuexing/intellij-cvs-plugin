@@ -17,6 +17,7 @@ package org.netbeans.lib.cvsclient.event;
 import org.netbeans.lib.cvsclient.admin.Entry;
 import org.netbeans.lib.cvsclient.file.DirectoryObject;
 import org.netbeans.lib.cvsclient.file.FileObject;
+import org.netbeans.lib.cvsclient.response.ResponseParser;
 
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
@@ -142,7 +143,11 @@ public final class EventManager
                 }
           try {
 
-                String stringMessage = new String(message, myCharset);
+            String stringMessage = new String(message, myCharset);
+            // 保留显示层的兼容处理，同时让 checkout -p 收到原始文件字节。
+            if (!error && !tagged && stringMessage.startsWith(ResponseParser.PREFIX_TO_REMOVE)) {
+              stringMessage = stringMessage.substring(ResponseParser.PREFIX_TO_REMOVE.length());
+            }
             for (IMessageListener copiedListener : copiedListeners) {
 
               copiedListener.messageSent(stringMessage, message, error, tagged);

@@ -104,7 +104,9 @@ STUBS = {
     executions++; createCommand(getAllCvsRoots().iterator().next(), env);
     if (scenario.startsWith("deleted")) gotEntry(null, null);
     else if (scenario.equals("tag-only")) messageSent("fname file", "fname file".getBytes(), false, true);
-    else if (scenario.equals("empty")) binaryMessageSent(new byte[0]);
+    else if (scenario.equals("empty-binary")) binaryMessageSent(new byte[0]);
+    // 真实 cvs co -p 对 0 字节文本文件只发送修订号，没有 M 响应。
+    else if (scenario.startsWith("empty")) messageSent("VERS: 1.2", "VERS: 1.2".getBytes(), true, false);
     else if (!scenario.equals("no-content") && !scenario.equals("abort")) {
       messageSent("VERS: 1.2", "VERS: 1.2".getBytes(), true, false);
       messageSent("base", "base".getBytes(), false, false);
@@ -145,11 +147,38 @@ import com.intellij.openapi.vfs.VirtualFile;
 public class EmptyBaseTest {
   static int failures;
   public static void main(String[] args) throws Exception {
-    for (String scenario : List.of("abort", "partial-abort", "exception", "failure", "reported-error", "cancel-flag", "no-content", "tag-only", "deleted-abort", "deleted", "success", "empty", "zero-cache", "nonempty-cache", "merge-empty", "retry", "executor-cancel", "executor-error")) {
+    for (String scenario : List.of("abort", "partial-abort", "exception", "failure", "reported-error", "cancel-flag", "no-content", "tag-only", "deleted-abort", "deleted", "success", "empty", "empty-abort", "empty-binary", "zero-cache", "nonempty-cache", "merge-empty", "retry", "executor-cancel", "executor-error")) {
       try { check(Path.of(args[0]).resolve(scenario), scenario); System.out.println(scenario + ": 通过"); }
       catch (AssertionError e) { failures++; System.err.println(scenario + ": " + e.getMessage()); }
     }
+    verifyCheckoutPayloads();
     if (failures != 0) throw new AssertionError("失败场景数：" + failures);
+  }
+  static void verifyCheckoutPayloads() throws Exception {
+    var reader = new GetFileContentOperation.FileContentReader();
+    reader.messageSent(new byte[0], false);
+    reader.messageSent(new byte[0], false);
+    reader.messageSent("text tail".getBytes(), true);
+    require(Arrays.equals(reader.getReadContent(), "\n\ntail".getBytes()), "丢失开头空行或误补末尾换行");
+    reader.messageSent("newline".getBytes(), true);
+    require(Arrays.equals(reader.getReadContent(), "\n\ntail\n".getBytes()), "丢失 MT newline");
+    require(Arrays.equals(reader.getReadContent(), "\n\ntail\n".getBytes()), "重复读取修改已取内容");
+    reader.binaryMessageSent(new byte[]{0, (byte)255});
+    require(Arrays.equals(reader.getReadContent(), new byte[]{0, (byte)255}), "二进制内容被转换");
+
+    var op = new GetFileContentOperation(new java.io.File("file"), new CvsEnvironment(), new SimpleRevision("1.2"));
+    for (var scenario : List.of("success", "empty", "empty-binary", "deleted", "no-content")) {
+      LocalPathIndifferentOperation.scenario = scenario;
+      op.execute(new CvsExecutionEnvironment(), false);
+      byte[] expected = switch (scenario) {
+        case "success" -> "base\n".getBytes();
+        case "empty", "empty-binary", "deleted" -> new byte[0];
+        default -> null;
+      };
+      require(Arrays.equals(op.getFileBytes(), expected), "历史、Diff 与服务入口的取源状态改变：" + scenario);
+      require(Arrays.equals(op.tryGetFileBytes(), scenario.equals("deleted") ? null : expected), "基准取源状态改变：" + scenario);
+    }
+    System.out.println("checkout 正文、重复读、二进制和历史/基准取源状态：通过");
   }
   static void require(boolean b, String s) { if (!b) throw new AssertionError(s); }
   static void check(Path dir, String scenario) throws Exception {
@@ -183,7 +212,7 @@ public class EmptyBaseTest {
     } else if (scenario.equals("nonempty-cache")) {
       require(Arrays.equals(result, "cached".getBytes()), "非空缓存没有复用");
       require(LocalPathIndifferentOperation.executions == before, "不应联网重取");
-    } else if (scenario.equals("empty")) {
+    } else if (Set.of("empty", "empty-binary").contains(scenario)) {
       require(result != null && result.length == 0, "确实收到的空内容应允许返回");
       require(!CvsUtil.haveCachedContent(file, "1.2"), "空缓存不应当作有效缓存");
     } else {

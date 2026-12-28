@@ -27,6 +27,7 @@ public class CvsConflictsParser {
   private final StringBuilder myCenterBuffer = new StringBuilder();
   private final StringBuilder myRightBuffer = new StringBuilder();
   private final Stack<State> myStateStack = new Stack<>();
+  private boolean myHasConflicts;
 
   public String getLeftVersion() {
     return myLeftBuffer.toString();
@@ -38,6 +39,13 @@ public class CvsConflictsParser {
 
   public String getRightVersion() {
     return myRightBuffer.toString();
+  }
+
+  /**
+   * @return true 表示内容含有完整的 CVS 冲突块。正文里零散出现的标记文字不算冲突。
+   */
+  public boolean hasConflicts() {
+    return myHasConflicts;
   }
 
   private CvsConflictsParser() {}
@@ -118,6 +126,7 @@ public class CvsConflictsParser {
           appendToMainOrCurrent(fragment);
         }
       }
+      myHasConflicts |= myStateStack.peek() == State.RIGHT;
       myStateStack.pop();
     }
     else {

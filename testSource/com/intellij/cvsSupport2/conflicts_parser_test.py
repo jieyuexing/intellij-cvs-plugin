@@ -39,6 +39,12 @@ public class ConflictsParserFixture {
     assertBytes(name, "right", right, parser.getRightVersion());
   }
 
+  private static void verifyConflicts(String original, boolean expected) throws IOException {
+    CvsConflictsParser parser = CvsConflictsParser.createOn(
+      new ByteArrayInputStream(original.getBytes(StandardCharsets.UTF_8)));
+    if (parser.hasConflicts() != expected) throw new AssertionError("hasConflicts 应为 " + expected + "：\n" + original);
+  }
+
   public static void main(String[] args) throws IOException {
     switch (args[0]) {
       case "empty" -> verify("test0", "", "", "", "");
@@ -430,6 +436,16 @@ public class ConflictsParserFixture {
         "头行\n尾行",
         "头行\n右分支-Кириллица\n尾行"
       );
+      case "has-conflicts" -> {
+        String block = "<<<<<<< a.txt\nL\n=======\nR\n>>>>>>> 1.2\n";
+        verifyConflicts(block, true);
+        // 前面有未闭合的标记时，后面的完整冲突块仍要识别。
+        verifyConflicts("// see <<<<<<< here\n" + block, true);
+        verifyConflicts("<<<<<<< a.txt\nL\n=======\nR\n" + block, true);
+        verifyConflicts("see <<<<<<< and\n=======\n", false);
+        verifyConflicts("=======\n>>>>>>> 1.2\n", false);
+        verifyConflicts("<<<<<<< a\n<<<<<<< b\n>>>>>>> c\n", false);
+      }
       default -> throw new AssertionError(args[0]);
     }
   }
@@ -487,6 +503,9 @@ class ConflictsParserTest(unittest.TestCase):
 
     def test_utf8_and_crlf(self):
         self.run_case("utf8-and-crlf")
+
+    def test_has_conflicts(self):
+        self.run_case("has-conflicts")
 
 
 if __name__ == "__main__":
