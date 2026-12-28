@@ -100,6 +100,15 @@ public class CvsCharsetUtil {
   public static String bytesToString(byte[] bytes, Charset charset) { return new String(bytes, charset); }
 }
 """,
+    "com/intellij/cvsSupport2/CvsUtil.java": """
+package com.intellij.cvsSupport2;
+import com.intellij.openapi.vcs.FilePath;
+public class CvsUtil {
+  public static byte[] restoreWorkingFileLineSeparators(byte[] content, FilePath path, boolean isBinary) {
+    return content;
+  }
+}
+""",
     "com/intellij/cvsSupport2/cvsExecution/ModalityContext.java": """
 package com.intellij.cvsSupport2.cvsExecution;
 import com.intellij.openapi.project.Project;

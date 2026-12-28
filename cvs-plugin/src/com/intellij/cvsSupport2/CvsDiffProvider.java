@@ -63,6 +63,7 @@ public class CvsDiffProvider implements DiffProvider{
     if ((revisionNumber instanceof CvsRevisionNumber)) {
       final CvsConnectionSettings settings = CvsEntriesManager.getInstance().getCvsConnectionSettingsFor(selectedFile.getParent());
       final File file = new File(CvsUtil.getModuleName(selectedFile));
+      final File localFile = selectedFile.isInLocalFileSystem() ? new File(selectedFile.getPath()) : file;
       final CvsRevisionNumber cvsRevisionNumber = ((CvsRevisionNumber)revisionNumber);
       final RevisionOrDate versionInfo;
       if (cvsRevisionNumber.getDateOrRevision() != null) {
@@ -73,10 +74,10 @@ public class CvsDiffProvider implements DiffProvider{
       }
 
       if (selectedFile.getFileType().isBinary()) {
-        return new CvsBinaryContentRevision(file, file, versionInfo, settings, myProject);
+        return new CvsBinaryContentRevision(file, localFile, versionInfo, settings, myProject);
       }
       else {
-        return new CvsContentRevision(file, file, versionInfo, settings, myProject);
+        return new CvsContentRevision(file, localFile, versionInfo, settings, myProject);
       }
 
     } else {

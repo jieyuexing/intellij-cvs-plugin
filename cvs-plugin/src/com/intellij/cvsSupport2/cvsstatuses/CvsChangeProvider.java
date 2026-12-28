@@ -768,8 +768,7 @@ public class CvsChangeProvider implements ChangeProvider {
       return fileBytes == null ? null : CvsCharsetUtil.bytesToString(fileBytes, myPath.getCharset());
     }
 
-    @Override
-    public byte @Nullable [] getContentAsBytes() throws VcsException {
+    protected byte @Nullable [] getRawContentAsBytes() throws VcsException {
       if (myContent == null) {
         try {
           myContent = getUpToDateBinaryContent();
@@ -779,6 +778,11 @@ public class CvsChangeProvider implements ChangeProvider {
         }
       }
       return myContent;
+    }
+
+    @Override
+    public byte @Nullable [] getContentAsBytes() throws VcsException {
+      return CvsUtil.restoreWorkingFileLineSeparators(getRawContentAsBytes(), myPath, this instanceof BinaryContentRevision);
     }
 
     private byte @Nullable [] getUpToDateBinaryContent() throws CannotFindCvsRootException {
@@ -842,7 +846,7 @@ public class CvsChangeProvider implements ChangeProvider {
 
     @Override
     public byte @Nullable [] getBinaryContent() throws VcsException {
-      return getContentAsBytes();
+      return getRawContentAsBytes();
     }
 
     @NonNls

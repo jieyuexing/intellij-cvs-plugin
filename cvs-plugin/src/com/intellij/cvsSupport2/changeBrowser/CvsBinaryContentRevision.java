@@ -41,6 +41,6 @@ public class CvsBinaryContentRevision extends CvsContentRevision implements Bina
 
   @Override
   public byte @Nullable [] getBinaryContent() throws VcsException {
-    return getContentAsBytes();
+    return getRawContentAsBytes();
   }
 }

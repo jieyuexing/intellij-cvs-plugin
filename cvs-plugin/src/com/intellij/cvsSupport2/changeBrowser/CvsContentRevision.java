@@ -17,6 +17,7 @@
 package com.intellij.cvsSupport2.changeBrowser;
 
 import com.intellij.CvsBundle;
+import com.intellij.cvsSupport2.CvsUtil;
 import com.intellij.cvsSupport2.connections.CvsEnvironment;
 import com.intellij.cvsSupport2.cvsExecution.CvsOperationExecutor;
 import com.intellij.cvsSupport2.cvsExecution.CvsOperationExecutorCallback;
@@ -30,6 +31,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.actions.VcsContextFactory;
+import com.intellij.openapi.vcs.changes.BinaryContentRevision;
 import com.intellij.openapi.vcs.changes.ByteBackedContentRevision;
 import com.intellij.openapi.vcs.history.VcsRevisionNumber;
 import com.intellij.cvsSupport2.util.CvsCharsetUtil;
@@ -67,8 +69,7 @@ public class CvsContentRevision implements ByteBackedContentRevision {
     return content == null ? null : CvsCharsetUtil.bytesToString(content, myLocalFile.getCharset());
   }
 
-  @Override
-  public byte @Nullable [] getContentAsBytes() throws VcsException {
+  protected byte @Nullable [] getRawContentAsBytes() throws VcsException {
     if (myContent == null) {
       final GetFileContentOperation operation = new GetFileContentOperation(myFile, myEnvironment, myRevision);
       CvsOperationExecutor executor = new CvsOperationExecutor(myProject);
@@ -90,6 +91,11 @@ public class CvsContentRevision implements ByteBackedContentRevision {
       myContent = operation.getFileBytes();
     }
     return myContent;
+  }
+
+  @Override
+  public byte @Nullable [] getContentAsBytes() throws VcsException {
+    return CvsUtil.restoreWorkingFileLineSeparators(getRawContentAsBytes(), myLocalFile, this instanceof BinaryContentRevision);
   }
 
   @Override

@@ -11,6 +11,7 @@ import com.intellij.cvsSupport2.connections.CvsRootParser;
 import com.intellij.cvsSupport2.cvsstatuses.CvsStatusProvider;
 import com.intellij.cvsSupport2.util.CvsFileUtil;
 import com.intellij.cvsSupport2.util.CvsVfsUtil;
+import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.ui.Messages;
@@ -18,6 +19,7 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.FilePath;
+import com.intellij.openapi.vfs.InvalidVirtualFileAccessException;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.text.SyncDateFormat;
 import org.jetbrains.annotations.NonNls;
@@ -28,9 +30,12 @@ import org.netbeans.lib.cvsclient.admin.EntriesHandler;
 import org.netbeans.lib.cvsclient.admin.Entry;
 
 import javax.swing.*;
+import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -588,6 +593,131 @@ public class CvsUtil {
       throw new IOException("Cannot make restored file read-only: " + file);
     }
     return true;
+  }
+
+  /**
+   * CVS 和 IDEA 都认定为文本时，才为纯 LF 的仓库内容恢复工作文件的 CRLF。
+   * 平台的对比、补丁和“从仓库取回”都会使用返回值。
+   * 不修改传入数组、BaseRevisions 缓存或工作文件。
+   */
+  public static byte @Nullable [] restoreWorkingFileLineSeparators(final byte @Nullable [] content,
+                                                                  @NotNull final FilePath path,
+                                                                  final boolean isBinary) {
+    if (content == null || content.length == 0 || isBinary || hasUtf16OrUtf32Bom(content)) {
+      return content;
+    }
+    final int lfCount = countPureLfBytes(content);
+    if (lfCount == 0) {
+      return content;
+    }
+
+    // IDEA 可能读取文件头来识别类型，且可能等待已有的识别任务。
+    final Application application = ApplicationManager.getApplication();
+    if (application == null || application.isDispatchThread() || application.isReadAccessAllowed()) {
+      return content;
+    }
+
+    try {
+      final File localFile = path.getIOFile();
+      if (!localFile.isFile()) {
+        return content;
+      }
+      final VirtualFile file = path.getVirtualFile();
+      if (file == null || !file.isValid()) {
+        return content;
+      }
+      final VirtualFile parent = file.getParent();
+      if (parent == null || !parent.isValid()) {
+        return content;
+      }
+      final Entry entry = CvsEntriesManager.getInstance().getEntryFor(parent, file.getName());
+      if (entry == null || entry.isDirectory()) {
+        return content;
+      }
+      final String options = entry.getOptions();
+      // CVSNT 的 -kB 也表示二进制编码，-kb 和 -kB 均可带后续标志。
+      if (options != null && (options.startsWith("-kb") || options.startsWith("-kB"))) {
+        return content;
+      }
+      if (file.getFileType().isBinary() || isUtf16OrUtf32Charset(path.getCharset()) ||
+          !isPureCrlfFile(localFile) || !file.isValid()) {
+        return content;
+      }
+    }
+    catch (InvalidVirtualFileAccessException e) {
+      return content;
+    }
+
+    final byte[] result = new byte[content.length + lfCount];
+    int out = 0;
+    for (byte b : content) {
+      if (b == '\n') {
+        result[out++] = '\r';
+      }
+      result[out++] = b;
+    }
+    return result;
+  }
+
+  private static boolean isUtf16OrUtf32Charset(@Nullable final Charset charset) {
+    if (charset == null) return false;
+    final String name = charset.name().toUpperCase(Locale.ROOT);
+    return name.contains("UTF-16") || name.contains("UTF-32");
+  }
+
+  private static boolean hasUtf16OrUtf32Bom(final byte[] bytes) {
+    return hasUtf16OrUtf32Bom(bytes, bytes.length);
+  }
+
+  private static boolean hasUtf16OrUtf32Bom(final byte[] bytes, final int len) {
+    if (len >= 4) {
+      if (bytes[0] == 0 && bytes[1] == 0 && (bytes[2] & 0xff) == 0xfe && (bytes[3] & 0xff) == 0xff) return true;
+      if ((bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xfe && bytes[2] == 0 && bytes[3] == 0) return true;
+    }
+    if (len >= 2) {
+      if ((bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xfe) return true;
+      if ((bytes[0] & 0xff) == 0xfe && (bytes[1] & 0xff) == 0xff) return true;
+    }
+    return false;
+  }
+
+  private static int countPureLfBytes(final byte[] content) {
+    int lfCount = 0;
+    for (byte b : content) {
+      if (b == 0 || b == '\r') return 0;
+      if (b == '\n') lfCount++;
+    }
+    return lfCount;
+  }
+
+  private static boolean isPureCrlfFile(final File file) {
+    boolean sawCrlf = false;
+    int prev = -1;
+    final byte[] head = new byte[4];
+    int headLen = 0;
+    try (InputStream in = new BufferedInputStream(new FileInputStream(file))) {
+      int b;
+      while ((b = in.read()) != -1) {
+        if (headLen < 4) {
+          head[headLen++] = (byte) b;
+          if (headLen == 4 && hasUtf16OrUtf32Bom(head, headLen)) return false;
+        }
+        if (b == 0) return false;
+        if (b == '\n') {
+          if (prev != '\r') return false;
+          sawCrlf = true;
+        }
+        else if (prev == '\r') {
+          return false;
+        }
+        prev = b;
+      }
+    }
+    catch (IOException e) {
+      return false;
+    }
+    if (headLen >= 2 && hasUtf16OrUtf32Bom(head, headLen)) return false;
+    return sawCrlf && prev != '\r';
   }
 
   public static void storeContentForRevision(final VirtualFile file, final String revision, final byte[] bytes) {
