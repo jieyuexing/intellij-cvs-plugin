@@ -19,23 +19,43 @@ import com.intellij.cvsSupport2.application.CvsEntriesManager;
 import com.intellij.cvsSupport2.changeBrowser.CvsBinaryContentRevision;
 import com.intellij.cvsSupport2.changeBrowser.CvsContentRevision;
 import com.intellij.cvsSupport2.connections.CvsConnectionSettings;
+import com.intellij.cvsSupport2.cvsoperations.common.CvsExecutionEnvironment;
+import com.intellij.cvsSupport2.cvsoperations.common.CvsOperation;
+import com.intellij.cvsSupport2.cvsoperations.common.PostCvsActivity;
+import com.intellij.cvsSupport2.cvsoperations.cvsErrors.ErrorMessagesProcessor;
+import com.intellij.cvsSupport2.cvsoperations.cvsLog.RevisionStateOperation;
+import com.intellij.cvsSupport2.cvsoperations.cvsMessages.CvsListenerWithProgress;
+import com.intellij.cvsSupport2.cvsoperations.cvsMessages.CvsMessagesAdapter;
+import com.intellij.cvsSupport2.cvsoperations.cvsStatus.RepositoryFileAccessOperation;
+import com.intellij.cvsSupport2.cvsoperations.cvsStatus.RepositoryStatusOperation;
 import com.intellij.cvsSupport2.cvsoperations.dateOrRevision.RevisionOrDate;
 import com.intellij.cvsSupport2.cvsoperations.dateOrRevision.RevisionOrDateImpl;
 import com.intellij.cvsSupport2.cvsoperations.dateOrRevision.SimpleRevision;
+import com.intellij.cvsSupport2.errorHandling.CvsProcessException;
 import com.intellij.cvsSupport2.history.CvsRevisionNumber;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.FilePath;
+import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.changes.ContentRevision;
 import com.intellij.openapi.vcs.diff.DiffProvider;
 import com.intellij.openapi.vcs.diff.ItemLatestState;
 import com.intellij.openapi.vcs.history.VcsRevisionNumber;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import org.jetbrains.annotations.Nullable;
 import org.netbeans.lib.cvsclient.admin.Entry;
+import org.netbeans.lib.cvsclient.command.CommandAbortedException;
+import org.netbeans.lib.cvsclient.command.status.StatusInformation;
 
 import java.io.File;
+import java.util.Set;
 
 public class CvsDiffProvider implements DiffProvider{
+  // 服务器只在对应修订未删除时给出这些状态，其余状态要再查修订本身（见 GNU CVS 的 classify.c）。
+  private static final Set<String> LIVE_STATUSES = Set.of("Up-to-date", "Needs Checkout", "Needs Patch", "Locally Removed");
+  private static final String DEAD_STATE = "dead";
+
   private final Project myProject;
 
   public CvsDiffProvider(final Project project) {
@@ -49,11 +69,12 @@ public class CvsDiffProvider implements DiffProvider{
     return new CvsRevisionNumber(entry.getRevision());
   }
 
+  @Nullable
   @Override
   public ItemLatestState getLastRevision(VirtualFile virtualFile) {
     //return getLastRevision(CvsVfsUtil.getFileFor(virtualFile));
     if (virtualFile.getParent() == null) {
-      return new ItemLatestState(new CvsRevisionNumber("HEAD"), true, true);
+      return null;
     }
     return getLastState(virtualFile.getParent(), virtualFile.getName());
   }
@@ -85,6 +106,7 @@ public class CvsDiffProvider implements DiffProvider{
     }
   }
 
+  @Nullable
   @Override
   public ItemLatestState getLastRevision(FilePath filePath) {
     //return getLastRevision(filePath.getIOFile());
@@ -95,7 +117,7 @@ public class CvsDiffProvider implements DiffProvider{
     if (parent != null) {
       return getLastState(parent, filePath.getName());
     }
-    return new ItemLatestState(new CvsRevisionNumber("HEAD"), true, true);
+    return null;
   }
 
   @Override
@@ -104,14 +126,49 @@ public class CvsDiffProvider implements DiffProvider{
     return null;
   }
 
+  /**
+   * 查不出最新修订时返回 null，平台会显示加载失败。不能返回 HEAD：平台比较时会真的去取主干内容。
+   */
+  @Nullable
   private ItemLatestState getLastState(final VirtualFile parent, final String name) {
-    final Entry entry = CvsEntriesManager.getInstance().getEntryFor(parent, name);
-    if (entry == null) return new ItemLatestState(new CvsRevisionNumber("HEAD"), true, true);
+    final CvsEntriesManager entriesManager = CvsEntriesManager.getInstance();
+    final Entry entry = entriesManager.getEntryFor(parent, name);
+    if (entry == null || entry.isDirectory()) return null;
 
-    final String stickyHead = new StickyHeadGetter.MyStickyBranchHeadGetter(entry.getRevision(), myProject).getHead(parent, name);
-    if (stickyHead == null) {
-      return new ItemLatestState(new CvsRevisionNumber("HEAD"), true, true);
+    final CvsConnectionSettings settings = entriesManager.getCvsConnectionSettingsFor(parent);
+    final File repositoryFile = new File(entriesManager.getRepositoryFor(parent), name);
+    final RepositoryStatusOperation statusOperation = new RepositoryStatusOperation(settings, repositoryFile, parent, entry);
+    execute(statusOperation);
+    final StatusInformation status = statusOperation.getStatus();
+    if (status == null) return null;
+
+    final String revision = status.getRepositoryRevision();
+    if (revision.isEmpty()) {
+      // 本地新增的文件也要确认，别人可能已经提交了同名文件。
+      final RepositoryFileAccessOperation accessOperation = new RepositoryFileAccessOperation(settings, repositoryFile);
+      execute(accessOperation);
+      if (!accessOperation.isConclusive()) return null;
+      return new ItemLatestState(new CvsRevisionNumber(entry.getRevision()), false, false);
     }
-    return new ItemLatestState(new CvsRevisionNumber(stickyHead), (! entry.isRemoved()), false);
+    if (LIVE_STATUSES.contains(status.getStatus())) {
+      return new ItemLatestState(new CvsRevisionNumber(revision), true, false);
+    }
+    final RevisionStateOperation stateOperation = new RevisionStateOperation(settings, repositoryFile, revision);
+    execute(stateOperation);
+    final String state = stateOperation.getState();
+    return state == null ? null : new ItemLatestState(new CvsRevisionNumber(revision), !DEAD_STATE.equals(state), false);
+  }
+
+  // 在调用线程上直接执行，不登录、不弹窗、不等待界面线程。命令是否正常完成由各操作自己记录。
+  private void execute(final CvsOperation operation) {
+    final CvsExecutionEnvironment environment = new CvsExecutionEnvironment(
+      new CvsMessagesAdapter(), CvsListenerWithProgress.createOnProgress(), new ErrorMessagesProcessor(), PostCvsActivity.DEAF, myProject);
+    try {
+      operation.execute(environment, false);
+    }
+    catch (VcsException | CommandAbortedException | CvsProcessException e) {
+      // 用户取消也会包装成 VcsException，不能当成普通失败。
+      ProgressManager.checkCanceled();
+    }
   }
 }

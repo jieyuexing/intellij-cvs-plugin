@@ -50,6 +50,8 @@ final public class LogMessageParser extends AbstractMessageParser {
   @NonNls private static final String REVISION = "revision ";
   @NonNls private static final String DATE = "date: ";
   @NonNls private static final String BRANCHES = "branches: ";
+  // 一行可能有几千个分支。用占有量词逐个匹配，普通的重复分组会递归到栈溢出。
+  private static final Pattern BRANCHES_PATTERN = Pattern.compile("branches:(?:\\s+\\d+(?:\\.\\d+)++;)++\\s*");
   @NonNls private static final String AUTHOR = "  author: ";
   @NonNls private static final String STATE = "  state: ";
   @NonNls private static final String LINES = "  lines: ";
@@ -83,6 +85,8 @@ final public class LogMessageParser extends AbstractMessageParser {
   private boolean addingSymNames;
   private boolean addingDescription;
   private boolean processingRevision;
+  private boolean expectingDate;
+  private boolean expectingBranches;
   private List<String> logMessageBuffer;
   private final Pattern myRevisionPattern;
 
@@ -121,14 +125,9 @@ final public class LogMessageParser extends AbstractMessageParser {
 
   private String getMessageFromBuffer(boolean stripFinalSeparator) {
     if (stripFinalSeparator) {
-      if (logMessageBuffer.size() > 0 && lastLogMessageIsFinalSeparator(logMessageBuffer.get(logMessageBuffer.size()-1))) {
-        logMessageBuffer.remove(logMessageBuffer.size()-1);
-      }
-      else if (logMessageBuffer.size() > 1 &&
-        lastLogMessageIsFinalSeparator(logMessageBuffer.get(logMessageBuffer.size()-2)) &&
-        logMessageBuffer.get(logMessageBuffer.size()-1).length() == 0) {
-        logMessageBuffer.remove(logMessageBuffer.size()-2);
-        logMessageBuffer.remove(logMessageBuffer.size()-1);
+      final int separatorIndex = getFinalSeparatorIndex();
+      if (separatorIndex >= 0) {
+        logMessageBuffer.subList(separatorIndex, logMessageBuffer.size()).clear();
       }
     }
 
@@ -136,6 +135,20 @@ final public class LogMessageParser extends AbstractMessageParser {
       return StringUtil.join(logMessageBuffer, "\n") + "\n";
     }
     return "";
+  }
+
+  /**
+   * @return 结尾处文件分隔线的位置，后面最多跟一个空行；没有时为 -1
+   */
+  private int getFinalSeparatorIndex() {
+    final int last = logMessageBuffer.size() - 1;
+    if (last >= 0 && lastLogMessageIsFinalSeparator(logMessageBuffer.get(last))) return last;
+    if (last > 0 && logMessageBuffer.get(last).isEmpty() && lastLogMessageIsFinalSeparator(logMessageBuffer.get(last - 1))) return last - 1;
+    return -1;
+  }
+
+  private boolean isAfterSplitter() {
+    return !logMessageBuffer.isEmpty() && logMessageBuffer.get(logMessageBuffer.size() - 1).equals(SPLITTER);
   }
 
   private static boolean lastLogMessageIsFinalSeparator(String logMessageString) {
@@ -146,28 +159,34 @@ final public class LogMessageParser extends AbstractMessageParser {
   public void parseLine(String line, boolean isErrorMessage) {
     if (isErrorMessage) return;
     if (processingRevision) {
-      if (line.startsWith(RCS_FILE)) {
+      // 提交说明里可能粘贴了旧日志。元数据只认紧跟在修订头后面的，新的修订和文件只认分隔线后面的。
+      if (expectingDate) {
+        expectingDate = false;
+        if (line.startsWith(DATE)) {
+          processRevisionDate(line);
+          expectingBranches = true;
+          return;
+        }
+      }
+      if (expectingBranches) {
+        expectingBranches = false;
+        if (BRANCHES_PATTERN.matcher(line).matches()) {
+          processBranches(line.substring(BRANCHES.length()));
+          return;
+        }
+      }
+
+      if (line.startsWith(RCS_FILE) && getFinalSeparatorIndex() >= 0) {
         processRcsFile(line.substring(RCS_FILE.length()));
         return;
       }
 
-      if (myRevisionPattern.matcher(line).matches()) {
+      if (myRevisionPattern.matcher(line).matches() && isAfterSplitter()) {
         processRevisionStart(line);
         return;
       }
 
-      if (line.startsWith(DATE)) {
-        processRevisionDate(line);
-        return;
-      }
-
-      // first check for the branches tag
-      if (line.startsWith(BRANCHES)) {
-        processBranches(line.substring(BRANCHES.length()));
-      }
-      else {
-        logMessageBuffer.add(line);
-      }
+      logMessageBuffer.add(line);
       return;
     }
     if (addingSymNames) {
@@ -296,6 +315,9 @@ final public class LogMessageParser extends AbstractMessageParser {
     final String revisionNumber = line.substring(REVISION.length(), tabIndex);
     revision = new Revision(revisionNumber);
     processingRevision = true;
+    expectingDate = true;
+    expectingBranches = false;
+    logMessageBuffer = new ArrayList<>();
   }
 
   private void revisionProcessingFinished() {
@@ -354,9 +376,6 @@ final public class LogMessageParser extends AbstractMessageParser {
         revision.setLines(linesModified.substring(LINES.length()));
       }
     }
-
-    processingRevision = true;
-    logMessageBuffer = new ArrayList<>();
   }
 
   private File createFile(String fileName) {

@@ -81,7 +81,10 @@ public class LogCommand extends AbstractCommand {
 		requests.addArgumentRequest(isHeaderOnly(), "-h");
 		requests.addArgumentRequest(isNoTags(), "-N");
 		requests.addArgumentRequest(getUserFilter(), "-w");
-		requests.addArgumentRequest(getRevisionFilter(), "-r");
+		if (getRevisionFilter() != null) {
+			// -r 的参数可省略，必须连写，分开发送会被服务器当成文件名。
+			requests.addArgumentRequest("-r" + getRevisionFilter());
+		}
 		requests.addArgumentRequest(getStateFilter(), "-s");
 		requests.addArgumentRequest(getDateFilter(), "-d");
 		addFileRequests(cvsFiles, requests, clientEnvironment);

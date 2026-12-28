@@ -28,6 +28,7 @@ public class ConstantLocalFileReader implements ILocalFileReader{
   private final boolean myFileExists;
 
   public static final ConstantLocalFileReader FOR_EXISTING_FILE = new ConstantLocalFileReader(true);
+  public static final ConstantLocalFileReader FOR_ABSENT_FILE = new ConstantLocalFileReader(false);
 
   private ConstantLocalFileReader(boolean fileExists) {
     myFileExists = fileExists;
