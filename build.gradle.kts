@@ -132,6 +132,13 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.18</b> — Branch changes in Repository and Incoming (reported by @LinAcme):</p>
+            <ul>
+              <li>The first change to an existing file on a branch is shown as modified and compared with the branch base, instead of as a new file (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/7">#7</a>).</li>
+              <li>If the first commit on the branch deletes the file, it is shown as deleted (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/7">#7</a>).</li>
+              <li>Incoming keeps these commits until you update. Previously they could disappear on the first refresh, and a deletion could stay listed forever (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/7">#7</a>).</li>
+              <li>After an update that switches branch, tag or date and removes files, Incoming is refreshed against the new working copy state.</li>
+            </ul>
             <p><b>262.0.17</b> — Diff and merge fixes (reported by @LinAcme):</p>
             <ul>
               <li>Fix an IDE freeze when opening a historical revision: its content is now loaded without waiting for the UI thread (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/6">#6</a>).</li>
