@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <plugins>
-  <plugin id="io.github.jieyuexing.cvs" version="262.0.17" url="https://github.com/jieyuexing/intellij-cvs-plugin/releases/download/262.0.17/intellij-cvs-plugin-262.0.17.zip">
+  <plugin id="io.github.jieyuexing.cvs" version="262.0.18" url="https://github.com/jieyuexing/intellij-cvs-plugin/releases/download/262.0.18/intellij-cvs-plugin-262.0.18.zip">
     <idea-version since-build="232" until-build="263.*" />
     <name>OpenCVS</name>
   </plugin>
