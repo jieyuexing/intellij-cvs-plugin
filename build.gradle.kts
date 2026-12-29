@@ -132,6 +132,12 @@ intellijPlatform {
         name = "OpenCVS"
         version = providers.gradleProperty("pluginVersion")
         changeNotes = """
+            <p><b>262.0.19</b> — Incoming changes across branches (reported by @LinAcme):</p>
+            <ul>
+              <li>Incoming keeps pending edits visible when another branch deletes the same file. It also keeps pending deletions visible when another branch adds a file at the same path (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/11">#11</a>).</li>
+              <li>You may see more lingering deletion entries from other branches in Incoming.</li>
+              <li>Incoming can now refresh even if a CVS directory entry has no revision number.</li>
+            </ul>
             <p><b>262.0.18</b> — Branch changes in Repository and Incoming (reported by @LinAcme):</p>
             <ul>
               <li>The first change to an existing file on a branch is shown as modified and compared with the branch base, instead of as a new file (<a href="https://github.com/jieyuexing/intellij-cvs-plugin/issues/7">#7</a>).</li>
