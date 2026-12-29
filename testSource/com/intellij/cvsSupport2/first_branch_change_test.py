@@ -24,7 +24,10 @@ import java.io.File;
 public interface FilePath {
   String getName();
   VirtualFile getVirtualFileParent();
+  File getIOFile();
   record Local(File file) implements FilePath {
+    public static File directory;
+    public File getIOFile() { return new File(directory, file.getName()); }
     public String getName() { return file.getName(); }
     public VirtualFile getVirtualFileParent() { return new VirtualFile(); }
   }
@@ -46,7 +49,14 @@ import org.netbeans.lib.cvsclient.admin.Entry;
 public class CvsEntriesManager {
   public static String entry;
   public static CvsEntriesManager getInstance() { return new CvsEntriesManager(); }
-  public Entry getEntryFor(VirtualFile parent, String name) { return Entry.createEntryForLine(entry); }
+  public Entry getEntryFor(VirtualFile parent, String name) { return entry == null ? null : Entry.createEntryForLine(entry); }
+  public CvsInfo getCvsInfoFor(VirtualFile directory) { return new CvsInfo(); }
+}
+""",
+    "com/intellij/cvsSupport2/application/CvsInfo.java": """
+package com.intellij.cvsSupport2.application;
+public class CvsInfo {
+  public String getStickyTag() { return "TBR"; }
 }
 """,
     "com/intellij/cvsSupport2/util/CvsVfsUtil.java": """
@@ -66,11 +76,14 @@ import com.intellij.cvsSupport2.config.CvsConfiguration;
 import com.intellij.cvsSupport2.cvsoperations.cvsMessages.FileMessage;
 import com.intellij.cvsSupport2.history.CvsRevisionNumber;
 import com.intellij.cvsSupport2.updateinfo.UpdatedFilesProcessor;
+import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.VcsKey;
+import com.intellij.openapi.vcs.changes.ByteBackedContentRevision;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ContentRevision;
 import java.io.*;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import com.intellij.openapi.vcs.update.*;
 import org.netbeans.lib.cvsclient.admin.Entry;
@@ -126,11 +139,24 @@ public class FirstBranchChangeFixture {
   }
 
   private static void available(String name, String entry, CvsChangeList list) throws IOException {
+    available(name, entry, entry.split("/")[2], list);
+  }
+
+  // 本地没有文件时，平台传入的本地版本为 null
+  private static void available(String name, String entry, String local, CvsChangeList list) throws IOException {
+    var directory = Files.createTempDirectory("cvs");
+    Files.createDirectory(directory.resolve("CVS"));
+    Files.writeString(directory.resolve("CVS/Entries"), (entry == null ? "" : entry + "\n") + "D\n");
+    available(name, entry, local, directory, list);
+  }
+
+  private static void available(String name, String entry, String local, Path directory, CvsChangeList list) throws IOException {
+    FilePath.Local.directory = directory.toFile();
     CvsEntriesManager.entry = entry;
     list = reload(list);
     var after = list.getChanges().iterator().next().getAfterRevision();
     System.out.println(name + "\t" + new CvsCommittedChangesProvider(null).isChangeLocallyAvailable(
-      after.getFile(), new CvsRevisionNumber(entry.split("/")[2]), after.getRevisionNumber(), list));
+      after.getFile(), local == null ? null : new CvsRevisionNumber(local), after.getRevisionNumber(), list));
   }
 
   // 平台把事件的版本号存成字符串，再交给 CvsVcs2 解析，解析为 null 才会跳过
@@ -176,6 +202,11 @@ public class FirstBranchChangeFixture {
     placeholder.setMessage("file f was initially added on branch BR.");
     shapes("分支上新建，主干后来也有", lists("mod/f", "1.1.0.2", placeholder, revision("1.1.2.1", "Exp", "+3 -0")));
     shapes("首个修订就是删除", removal);
+    shapes("首个修订就是删除，能看到基点", lists("mod/f", "1.1.0.2", revision("1.1", "Exp", null), revision("1.1.2.1", "dead", "+0 -0")));
+    shapes("首个修订就是删除，后来又加回", lists("mod/f", "1.1.0.2", revision("1.1.2.1", "dead", "+0 -0"), revision("1.1.2.2", "Exp", "+1 -1")));
+    var added = revision("1.1.2.1", "dead", "+0 -1");
+    added.setMessage("file f was added on branch BR on 2026-12-29 04:25:50 +0000");
+    shapes("主干已有的文件加到分支上", lists("mod/f", "1.1.0.2", added, revision("1.1.2.2", "Exp", "+1 -0")));
     shapes("cvs import", lists("mod/f", "1.1.1", revision("1.1.1.1", "Exp", "+0 -0")));
     shapes("在同一分支上改后删除", lists("mod/f", "1.1.0.2", revision("1.1.2.1", "Exp", "+1 -1"), revision("1.1.2.2", "dead", "+0 -0")));
     shapes("主干已删除，能看到基点", lists("mod/Attic/f", "1.1.0.2", revision("1.1", "Exp", null), revision("1.1.2.1", "Exp", "+1 -1")));
@@ -189,6 +220,25 @@ public class FirstBranchChangeFixture {
     available("另一分支的副本", "/f/1.1/x//TOTHER", edit.get(0));
     available("主干副本，提交没有分支名", "/f/1.1/x//", lists("mod/f", "9.9", revision("1.1.2.1", "Exp", "+1 -1")).get(0));
     available("首个修订就是删除，停在基点", "/f/1.1/x//TBR", removal.get(0));
+    available("首个修订就是删除，已更新", null, null, removal.get(0));
+    var unreadable = Files.createTempDirectory("cvs");
+    available("首个修订就是删除，读不到 CVS 条目", null, null, unreadable, removal.get(0));
+    var parent = Files.createTempDirectory("cvs");
+    Files.createDirectory(parent.resolve("CVS"));
+    Files.writeString(parent.resolve("CVS/Entries"), "D/moved////\n");
+    available("首个修订就是删除，目录已清理", null, null, parent.resolve("pruned"), removal.get(0));
+    available("首个修订就是删除，目录被移走", null, null, parent.resolve("moved"), removal.get(0));
+    Files.writeString(parent.resolve("CVS/Entries.Log"), "/f/1.1/x//TBR\n");
+    available("首个修订就是删除，条目只在 Entries.Log", null, null, parent, removal.get(0));
+    Files.delete(parent.resolve("CVS/Entries.Log"));
+    var foreign = lists("mod/文件.txt", "1.1.0.2", revision("1.1.2.1", "dead", "+0 -0")).get(0);
+    available("首个修订就是删除，中文名，没有条目", null, null, parent, foreign);
+    Files.write(parent.resolve("CVS/Entries"), "/文件.txt/1.1/x//TBR\n".getBytes("GBK"));
+    available("首个修订就是删除，条目是其他编码", null, null, parent, foreign);
+    available("首个修订就是删除，只删了本地文件", "/f/1.1/x//TBR", null, removal.get(0));
+    available("首个修订就是删除，主干副本", "/f/1.1/x//", removal.get(0));
+    available("首个修订就是删除，另一分支的副本", "/f/1.1/x//TOTHER", removal.get(0));
+    available("首次修改，本地没有文件", null, null, edit.get(0));
     removed("切换时被移除", true, "TBR", "/f/1.1/x//TBR");
     removed("普通更新时被移除，与目录同分支", false, "TBR", "/f/1.1/x//TBR");
     removed("普通更新时被移除，主干", false, null, "/f/1.1/x//");
@@ -200,6 +250,9 @@ public class FirstBranchChangeFixture {
     switching("-r", false, true, "BR", false);
     switching("-D", false, false, "", true);
     switching("勾选分支但留空", false, true, "", false);
+    var deletion = reload(removal.get(0)).getChanges().iterator().next();
+    System.out.println("首个修订就是删除，界面\t" + deletion.getFileStatus().getId() + " " +
+                       ((ByteBackedContentRevision)deletion.getAfterRevision()).getContentAsBytes().length);
   }
 }
 ''',
@@ -214,7 +267,13 @@ EXPECTED = {
     "主干已删除，能看到基点": "null -> 1.1, 1.1 -> 1.1.2.1",
     "分支上新建": "null -> 1.1.2.1",
     "分支上新建，主干后来也有": "null -> 1.1.2.1",
-    "首个修订就是删除": "null -> 1.1.2.1",
+    # 带着 after 交给平台，状态和空内容让界面显示为删除。
+    "首个修订就是删除": "1.1 -> 1.1.2.1",
+    "首个修订就是删除，能看到基点": "null -> 1.1, 1.1 -> 1.1.2.1",
+    "首个修订就是删除，后来又加回": "1.1 -> 1.1.2.1, 1.1.2.1 -> 1.1.2.2",
+    # CVS 先写的占位修订与真实删除无法可靠区分，照常列出。
+    "主干已有的文件加到分支上": "1.1 -> 1.1.2.1, 1.1.2.1 -> 1.1.2.2",
+    "首个修订就是删除，界面": "DELETED 0",
     "cvs import": "null -> 1.1.1.1",
     "在同一分支上改后删除": "1.1 -> 1.1.2.1, 1.1.2.1 -> null",
     "在另一分支上删除过": "1.1.4.1 -> null, 1.1 -> 1.1.2.1",
@@ -225,8 +284,19 @@ EXPECTED = {
     "主干副本": "true",
     "另一分支的副本": "true",
     "主干副本，提交没有分支名": "true",
-    # 平台不按删除处理它，更新后清不掉，因此仍提前视为已收到。
-    "首个修订就是删除，停在基点": "true",
+    "首个修订就是删除，停在基点": "false",
+    "首个修订就是删除，已更新": "true",
+    "首个修订就是删除，读不到 CVS 条目": "false",
+    "首个修订就是删除，目录已清理": "true",
+    "首个修订就是删除，目录被移走": "false",
+    "首个修订就是删除，条目只在 Entries.Log": "false",
+    "首个修订就是删除，中文名，没有条目": "true",
+    "首个修订就是删除，条目是其他编码": "false",
+    # CVS 条目还在，更新时才会处理这次删除。
+    "首个修订就是删除，只删了本地文件": "false",
+    "首个修订就是删除，主干副本": "true",
+    "首个修订就是删除，另一分支的副本": "true",
+    "首次修改，本地没有文件": "false",
     "切换时被移除": "跳过",
     "普通更新时被移除，与目录同分支": "处理",
     "普通更新时被移除，主干": "处理",

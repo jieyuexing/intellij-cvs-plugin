@@ -35,6 +35,10 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
@@ -43,8 +47,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.netbeans.lib.cvsclient.admin.AdminUtils;
+import org.netbeans.lib.cvsclient.admin.Entries;
 import org.netbeans.lib.cvsclient.admin.Entry;
 import org.netbeans.lib.cvsclient.command.log.Revision;
 
@@ -337,7 +345,7 @@ public class CvsCommittedChangesProvider implements CachingCommittedChangesProvi
       if (localSubRevisions != null && changeSubRevisions != null) {
         if (localSubRevisions.length != changeSubRevisions.length) {
           // 分支副本停在分支基点时，分支上的修订仍待更新。标签是否一致由下面的 isDifferentBranch 判断。
-          final boolean atBranchPoint = changeList.getBranch() != null && !changeList.isDeletedOnBranchStart(filePath) &&
+          final boolean atBranchPoint = changeList.getBranch() != null &&
                                         cvsChangeRevision.removeTailVersions(2).equals(cvsLocalRevision);
           // local is trunk, change is branch / vice versa
           if (!atBranchPoint) return true;
@@ -351,7 +359,36 @@ public class CvsCommittedChangesProvider implements CachingCommittedChangesProvi
       }
     }
 
+    if (localRevision == null && changeList.isDeletedOnBranchStart(filePath) && !mayHaveEntry(filePath.getIOFile())) {
+      // 本地既没有文件也没有条目，删除已经生效
+      return true;
+    }
     return isDifferentBranch(filePath, changeList) || (localRevision != null && localRevision.compareTo(changeRevision) >= 0);
+  }
+
+  /**
+   * 清除后的提示不会再出现，所以拿不准时都算还有条目。只在 CVS/Entries 和 Entries.Log 的原文里找文件名，不依赖格式和编码。
+   * 目录不在时看上级是否还登记着它：更新时清理掉的空目录没有登记，只是被移走的目录还有。
+   */
+  private static boolean mayHaveEntry(@NotNull File file) {
+    final File directory = file.getParentFile();
+    if (directory == null) return true;
+    if (Files.notExists(directory.toPath())) return mayHaveEntry(directory);
+    final Pattern entry = Pattern.compile(
+      Arrays.stream(file.getName().split("[^\\p{ASCII}]+", -1)).map(Pattern::quote).collect(Collectors.joining("[^/]+", "/", "/")),
+      Pattern.CASE_INSENSITIVE);
+    try {
+      synchronized (Entries.class) {
+        // CVS 把 Entries.Log 并入 Entries 后才删除它，先读它才不会两边都错过
+        final Path log = AdminUtils.createEntriesDotLogFile(directory).toPath();
+        return !Files.notExists(log) && entry.matcher(Files.readString(log, StandardCharsets.ISO_8859_1)).find() ||
+               entry.matcher(Files.readString(AdminUtils.createEntriesFile(directory).toPath(), StandardCharsets.ISO_8859_1)).find();
+      }
+    }
+    catch (IOException e) {
+      LOG.info(e);
+      return true;
+    }
   }
 
   private static boolean isDifferentBranch(@NotNull FilePath filePath, final CvsChangeList changeList) {
