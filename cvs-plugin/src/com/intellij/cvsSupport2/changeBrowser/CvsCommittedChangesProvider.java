@@ -58,6 +58,7 @@ import org.netbeans.lib.cvsclient.command.log.Revision;
 
 public class CvsCommittedChangesProvider implements CachingCommittedChangesProvider<CvsChangeList, ChangeBrowserSettings> {
   private static final Logger LOG = Logger.getInstance(CvsCommittedChangesProvider.class);
+  private static final String CHANGES_CACHE_FILE = "com.intellij.openapi.vcs.changes.committed.ChangesCacheFile";
 
   private final Project myProject;
 
@@ -314,7 +315,20 @@ public class CvsCommittedChangesProvider implements CachingCommittedChangesProvi
   @Override
   public CvsChangeList readChangeList(@NotNull RepositoryLocation location, @NotNull DataInput stream) throws IOException {
     final CvsRepositoryLocation cvsLocation = (CvsRepositoryLocation)location;
-    return new CvsChangeList(myProject, cvsLocation.getEnvironment(), cvsLocation.getRootFile(), stream);
+    final CvsChangeList changeList = new CvsChangeList(myProject, cvsLocation.getEnvironment(), cvsLocation.getRootFile(), stream);
+    if (isRefreshingIncoming()) changeList.setIncomingRefreshProvider(this);
+    return changeList;
+  }
+
+  /**
+   * 平台刷新 Incoming 时读入的提交只供这次刷新判断，不会交给界面。平台出错时不通知刷新结束，所以每次读取都看调用栈：
+   * 只看紧邻的 ChangesCacheFile 各层里有没有 refreshIncomingChanges，认不出就按普通读取处理。
+   */
+  private static boolean isRefreshingIncoming() {
+    return StackWalker.getInstance().walk(frames -> frames
+      .dropWhile(frame -> frame.getClassName().equals(CvsCommittedChangesProvider.class.getName()))
+      .takeWhile(frame -> frame.getClassName().startsWith(CHANGES_CACHE_FILE))
+      .anyMatch(frame -> frame.getMethodName().equals("refreshIncomingChanges")));
   }
 
   @Override

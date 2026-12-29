@@ -65,8 +65,8 @@ public class CvsDiffProvider implements DiffProvider{
   @Override
   public VcsRevisionNumber getCurrentRevision(VirtualFile file) {
     final Entry entry = CvsEntriesManager.getInstance().getEntryFor(file);
-    if (entry == null) return null;
-    return new CvsRevisionNumber(entry.getRevision());
+    final String revision = entry == null ? null : entry.getRevision();
+    return revision == null ? null : new CvsRevisionNumber(revision);
   }
 
   @Nullable

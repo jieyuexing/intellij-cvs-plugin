@@ -3,6 +3,7 @@
 package com.intellij.cvsSupport2.changeBrowser;
 
 import com.intellij.cvsSupport2.CvsVcs2;
+import com.intellij.cvsSupport2.application.CvsEntriesManager;
 import com.intellij.cvsSupport2.connections.CvsEnvironment;
 import com.intellij.cvsSupport2.cvsoperations.dateOrRevision.SimpleRevision;
 import com.intellij.cvsSupport2.history.CvsRevisionNumber;
@@ -11,6 +12,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.AbstractVcs;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.FileStatus;
+import com.intellij.openapi.vcs.LocalFilePath;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ContentRevision;
 import com.intellij.openapi.vcs.versionBrowser.CommittedChangeList;
@@ -20,6 +22,7 @@ import com.intellij.util.io.IOUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.netbeans.lib.cvsclient.admin.Entry;
 import org.netbeans.lib.cvsclient.command.log.Revision;
 
 import java.io.DataInput;
@@ -52,6 +55,8 @@ public class CvsChangeList implements CommittedChangeList {
   private final Project myProject;
   private List<Change> myChanges;
   private final Set<FilePath> myDeletedOnBranchStart = new HashSet<>();
+  // 只有平台刷新 Incoming 时读入的列表才有
+  @Nullable private CvsCommittedChangesProvider myIncomingRefreshProvider;
   @NonNls private static final String EXP_STATE = "Exp";
   @NonNls private static final String ADDED_STATE = "added";
   @NonNls public static final String DEAD_STATE = "dead";
@@ -155,6 +160,11 @@ public class CvsChangeList implements CommittedChangeList {
         final CvsRevisionNumber number = new CvsRevisionNumber(revision.getNumber());
         final CvsRevisionNumber previousNumber =
           deletedOnBranchStart || FIRST_BRANCH_CHANGE_STATE.equals(state) ? number.removeTailVersions(2) : number.getPrevNumber();
+        if ((added || dead && !deletedOnBranchStart) && isOnOtherLine(localFile, number)) {
+          final ContentRevision separate = createSeparateRevision(wrapper, localFile, added ? number : previousNumber);
+          myChanges.add(added ? new Change(null, separate) : new Change(separate, null));
+          continue;
+        }
         final ContentRevision beforeRevision = added
           ? null
           : new CvsContentRevision(new File(wrapper.getFile()), localFile,
@@ -183,6 +193,43 @@ public class CvsChangeList implements CommittedChangeList {
       }
     }
     return myChanges;
+  }
+
+  void setIncomingRefreshProvider(@NotNull final CvsCommittedChangesProvider provider) {
+    myIncomingRefreshProvider = provider;
+  }
+
+  /**
+   * 刷新 Incoming 时，这个修订是否不属于本地文件当前所在的线，或者本地已经越过它。
+   */
+  private boolean isOnOtherLine(final File localFile, final CvsRevisionNumber number) {
+    if (myIncomingRefreshProvider == null) return false;
+    final FilePath path = new LocalFilePath(localFile.getPath(), false);
+    final VirtualFile file = path.getVirtualFile();
+    final Entry entry = file == null ? null : CvsEntriesManager.getInstance().getEntryFor(file);
+    // 条目没有版本号，例如同名目录，看不出本地在哪条线上
+    if (entry != null && StringUtil.isEmpty(entry.getRevision())) return true;
+    final CvsRevisionNumber localRevision = entry == null ? null : new CvsRevisionNumber(entry.getRevision());
+    return myIncomingRefreshProvider.isChangeLocallyAvailable(path, localRevision, number, this);
+  }
+
+  /**
+   * 平台刷新时按路径登记删除和新增，不分分支：异线删除会把本线待更新的修改算作已收到，异线新增会把其他线待更新的删除算作已收到。
+   * 这里的路径只与自身相等，登记后不影响任何其他提交；这条提交自己的判断只用到文件，不受影响。
+   */
+  private ContentRevision createSeparateRevision(final RevisionWrapper wrapper, final File localFile, final CvsRevisionNumber number) {
+    final FilePath path = new LocalFilePath(localFile.getPath(), false) {
+      @Override
+      public boolean equals(final Object o) {
+        return this == o;
+      }
+    };
+    return new CvsContentRevision(new File(wrapper.getFile()), localFile, new SimpleRevision(number.asString()), myEnvironment, myProject) {
+      @Override
+      public FilePath getFile() {
+        return path;
+      }
+    };
   }
 
   /**
